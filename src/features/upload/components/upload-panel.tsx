@@ -13,10 +13,12 @@ import { isJobRunning, useConverterStore } from "@/store/converter-store";
  * Advisory only — it filters the file picker. The real check is the
  * signature sniffing in the import worker.
  */
-const ACCEPT = "image/png,image/jpeg,image/webp,image/bmp,.png,.jpg,.jpeg,.webp,.bmp";
+const ACCEPT =
+  "image/png,image/jpeg,image/webp,image/bmp,image/svg+xml,.png,.jpg,.jpeg,.webp,.bmp,.svg";
 
 const MB = 1024 * 1024;
 const LIMITS_HINT = `PNG, JPEG, WebP or BMP · up to ${UPLOAD_LIMITS.maxFileSizeBytes / MB} MB and ${formatDimensions(UPLOAD_LIMITS.maxWidthPx, UPLOAD_LIMITS.maxHeightPx)}`;
+const SVG_HINT = `SVG files (up to ${UPLOAD_LIMITS.maxSvgBytes / MB} MB) open directly for editing colours and text.`;
 
 /**
  * Upload step: a drop zone before the first image, then a compact bar to
@@ -125,7 +127,11 @@ export function UploadPanel() {
           <ImageUp aria-hidden className="size-8 text-vf-text-tertiary" />
           <p className="font-medium">Drop an image here</p>
           {pickButton("Choose image", "primary")}
-          <p className="text-sm text-vf-text-secondary">{LIMITS_HINT}</p>
+          <p className="text-sm text-vf-text-secondary">
+            {LIMITS_HINT}
+            <br />
+            {SVG_HINT}
+          </p>
         </div>
       )}
 

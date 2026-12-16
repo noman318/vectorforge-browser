@@ -40,10 +40,8 @@ for (const mode of MODES) {
     await expect(page.getByText(/^Done in \d+\.\d s$/)).toBeVisible({ timeout: 30_000 });
     const result = page.getByRole("img", { name: "Traced SVG result" });
     await expect(result).toBeVisible();
-    // The sanitised blob URL actually rendered.
-    await expect
-      .poll(() => result.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0))
-      .toBe(true);
+    // The editor canvas rendered the traced shapes.
+    expect(await result.locator("path").count()).toBeGreaterThan(0);
     await expect(page.getByRole("region", { name: "SVG result" })).toContainText("160 × 120 px");
 
     await expect.poll(async () => (await readStorage(page)).records[0]?.status).toBe("done");

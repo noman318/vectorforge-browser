@@ -140,7 +140,7 @@ Use the VectorForge theme tokens:
 - Limits (central config, `src/lib/config/limits.ts`): 25 MB, 10,000 × 10,000 px. Lower the tracing budget automatically on low-memory devices (`navigator.deviceMemory`).
 - Re-encode the decoded pixels (canvas) before storing — drops metadata and any appended payloads.
 - Clear error messages for unsupported, corrupt, oversized or too-large images.
-- SVG files may also be opened for editing (colours and text) — sanitised on import, never traced. Until the sanitiser exists (Phase 2), SVG uploads are detected and declined with an honest message.
+- SVG files may also be opened for editing (colours and text) — never traced. The import worker rejects DTD entities, runs the allowlist sanitiser (no optimisation, so structure and text stay intact), normalises the root to px `width`/`height` plus a `viewBox`, and stores the sanitised markup as the original (up to `UPLOAD_LIMITS.maxSvgBytes`).
 
 ## 4.2 Conversion
 
@@ -227,8 +227,9 @@ There is no backend. All persistence uses browser storage, behind small typed mo
 3. Handle failures: storage blocked (private browsing), quota exceeded (`QuotaExceededError`), eviction. The app must still convert and download when storage is unavailable — it just cannot remember anything, and says so.
 4. Enforce the recent-items limit; delete the oldest records and their blobs together.
 5. Never store unsanitised SVG.
-6. Schema changes require a version bump and a migration.
+6. Schema changes require a version bump and a migration. (Adding optional record fields or enum values that old records still satisfy is not a schema change.)
 7. No cookies. Nothing is sent anywhere.
+8. Edits are saved as the serialised edited SVG in its own blob (`record.edited`), shortly after each change. A new conversion result deletes the edits made to the previous one. Undo history is not stored.
 
 ---
 
@@ -255,7 +256,7 @@ type WorkerResponse =
 - **Transparency:** alpha is hardened to 0 or 255 before tracing. VTracer traces transparent pixels as black unless enough of them sit on a few sampled rows, so colour modes add a 1 px transparent border (the `viewBox` is offset by it) and black & white paints transparent pixels white (`src/lib/processing/background.ts`).
 - **Cancel / timeout:** `worker.terminate()` and create a fresh worker for the next job. This is the only reliable way to stop WebAssembly mid-trace.
 - The WebAssembly module is lazy-loaded the first time a conversion starts. `@visioncortex/vtracer` ships a Node-only loader, so `npm run vtracer:sync` copies its `.wasm` and generates a browser loader into `src/lib/processing/vtracer/` (committed; regenerate after upgrading).
-- Sanitising runs in the worker as an SVGO plugin (no DOM needed), in the same pass as optimisation; DOMPurify is the second pass on the main thread before rendering.
+- Sanitising runs in the worker as an SVGO plugin (no DOM needed), in the same pass as optimisation; DOMPurify is the second pass on the main thread before rendering. The editor parses its model from DOMPurify's output and renders it inline with React; `<use>` is allowed through DOMPurify only with links inside the document.
 - Job states: `idle → preparing → tracing → optimizing → done`, or `failed` / `cancelled`. Never fake progress.
 - If the tab closes during a conversion, the record is left as `interrupted` and the user can retry it.
 
@@ -289,6 +290,14 @@ Commands (plain data, pure apply/revert, deterministic undo/redo):
 - `SetBackgroundCommand` — document background.
 
 Continuous changes (dragging in a colour picker) merge into one undo step. Pointer interactions stay local to components; only the final value is committed.
+
+Implementation notes (`src/features/editor/`, store `src/store/editor-store.ts`):
+
+- Additions to the sketch above, needed for real SVG files: `attrs` on the document (root attributes such as an inherited `fill`); a `raw` element kind for markup the editor does not model (`defs`, gradients, `use`), kept verbatim; text elements nest (`<tspan>` runs; loose text between runs becomes a `plain` run saved as bare text again); text `fontSize` / `fontFamily` may be `null` (inherited). Groups keep their paint in `attrs`.
+- The structure never changes after parsing, so editor IDs (`e1`, `e2`, … in document order) are stable. Inline `style` is folded into attributes when parsing.
+- The palette and recolouring use each shape's effective colour (inherited through groups; default black), normalised to `#rrggbb`; recolouring sets explicit fills/strokes on the affected shapes. Gradients, `none` and translucent colours are not listed.
+- Merging: changes with the same merge key while an interaction is open replace the top undo step, rebuilt from the document before it — so a dragged picker recolours exactly the shapes that had the original colour.
+- The background is written as a full-size first `<rect id="vf-background">` and read back as the background when parsing.
 
 ---
 

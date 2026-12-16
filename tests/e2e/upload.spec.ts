@@ -40,16 +40,36 @@ const rejections = [
   {
     title: "unsupported formats",
     file: { name: "anim.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a\x01\x00\x01\x00", "latin1") },
-    message: "This file type is not supported. Upload a PNG, JPEG, WebP or BMP image.",
+    message: "This file type is not supported. Upload a PNG, JPEG, WebP, BMP or SVG file.",
   },
   {
-    title: "SVG files (editing arrives later)",
+    title: "SVG files with entity declarations",
     file: {
-      name: "icon.svg",
+      name: "laughs.svg",
       mimeType: "image/svg+xml",
-      buffer: Buffer.from('<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"/>'),
+      buffer: Buffer.from(
+        '<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY lol "lol">]><svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><text>&lol;</text></svg>',
+      ),
     },
-    message: "Opening SVG files for editing is not available yet.",
+    message: "SVG files with entity declarations are not supported.",
+  },
+  {
+    title: "SVG files without a size",
+    file: {
+      name: "sizeless.svg",
+      mimeType: "image/svg+xml",
+      buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><rect width="5" height="5"/></svg>'),
+    },
+    message: "This SVG has no size the editor can use.",
+  },
+  {
+    title: "malformed SVG files",
+    file: {
+      name: "broken.svg",
+      mimeType: "image/svg+xml",
+      buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect></svg>'),
+    },
+    message: "This SVG file is damaged and cannot be read.",
   },
   {
     title: "empty files",

@@ -22,7 +22,8 @@ let running: ConversionHandle | null = null;
 export async function runConversion(): Promise<void> {
   const converter = useConverterStore.getState();
   const { source, options, recordId } = converter;
-  if (!source || isJobRunning(converter.jobStatus) || running) return;
+  // SVG files are edited, never traced (AGENTS.md §4.1).
+  if (!source || source.format === "svg" || isJobRunning(converter.jobStatus) || running) return;
   const image = getSourceBlob(source.id);
   if (!image) return;
 

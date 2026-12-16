@@ -1,5 +1,5 @@
 import type { UploadErrorCode } from "@/lib/processing/upload-error";
-import type { RasterFormat, StoredImageType } from "@/types/conversion";
+import type { SourceFormat, StoredImageType } from "@/types/conversion";
 
 /** Main thread → import worker. */
 export type ImportRequest = { type: "import"; id: string; file: Blob };
@@ -9,7 +9,7 @@ export type ImportResponse =
   | {
       type: "done";
       id: string;
-      format: RasterFormat;
+      format: SourceFormat;
       width: number;
       height: number;
       blob: Blob;

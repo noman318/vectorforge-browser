@@ -19,7 +19,8 @@ const PREVIEW_DELAY_MS = 200;
 export function useBackgroundPreview(): void {
   const { sourceId, enabled, mode, tolerance } = useConverterStore(
     useShallow((state) => ({
-      sourceId: state.source?.id ?? null,
+      // SVG files are never traced, so there is nothing to preview.
+      sourceId: state.source?.format === "svg" ? null : (state.source?.id ?? null),
       enabled: state.options.removeBackground,
       mode: state.options.mode,
       tolerance: state.options.backgroundTolerance,

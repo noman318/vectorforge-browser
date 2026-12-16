@@ -4,32 +4,51 @@ import { useShallow } from "zustand/react/shallow";
 
 import { ConversionControls } from "@/features/convert/components/conversion-controls";
 import { ConversionOptions } from "@/features/convert/components/conversion-options";
-import { ResultPreview } from "@/features/convert/components/result-preview";
+import { EditedSvgPreview, ResultPreview } from "@/features/convert/components/result-preview";
 import { useBackgroundPreview } from "@/features/convert/use-background-preview";
+import { EditPanel } from "@/features/editor/components/edit-panel";
+import { useEditPersistence } from "@/features/editor/use-edit-persistence";
+import { useEditorDocument } from "@/features/editor/use-editor-document";
+import { useEditorShortcuts } from "@/features/editor/use-editor-shortcuts";
 import { SourcePreview } from "@/features/upload/components/source-preview";
-import { useConverterStore } from "@/store/converter-store";
+import { isJobRunning, useConverterStore } from "@/store/converter-store";
 
-/** Options, then the original and the result side by side. Shown once an image exists. */
+/**
+ * Shown once an image exists. Rasters: settings, the original next to the
+ * result, then the editor. SVG files: the original next to the edited copy,
+ * then the editor (they are never traced).
+ */
 export function ConverterWorkspace() {
-  const { source, saveStatus } = useConverterStore(
-    useShallow((state) => ({ source: state.source, saveStatus: state.saveStatus })),
+  const { source, saveStatus, running } = useConverterStore(
+    useShallow((state) => ({
+      source: state.source,
+      saveStatus: state.saveStatus,
+      running: isJobRunning(state.jobStatus),
+    })),
   );
   useBackgroundPreview();
+  useEditorDocument();
+  useEditPersistence();
+  useEditorShortcuts();
   if (!source) return null;
+  const svgSource = source.format === "svg";
 
   return (
     <div className="flex flex-col gap-4">
-      <section
-        aria-label="Conversion settings"
-        className="flex flex-col gap-5 rounded-vf-lg border border-vf-border bg-vf-surface p-4 shadow-vf-panel"
-      >
-        <ConversionOptions />
-        <ConversionControls />
-      </section>
+      {svgSource ? null : (
+        <section
+          aria-label="Conversion settings"
+          className="flex flex-col gap-5 rounded-vf-lg border border-vf-border bg-vf-surface p-4 shadow-vf-panel"
+        >
+          <ConversionOptions />
+          <ConversionControls />
+        </section>
+      )}
       <div className="grid gap-4 md:grid-cols-2">
         <SourcePreview source={source} saveStatus={saveStatus} />
-        <ResultPreview />
+        {svgSource ? <EditedSvgPreview sourceId={source.id} /> : <ResultPreview />}
       </div>
+      <EditPanel traced={!svgSource} disabled={running} />
     </div>
   );
 }

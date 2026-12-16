@@ -29,7 +29,7 @@ import type {
   ConversionMode,
   ConversionOptions,
   ConversionStage,
-  RasterFormat,
+  SourceFormat,
   StoredImageType,
 } from "@/types/conversion";
 
@@ -38,14 +38,17 @@ export interface SourceImage {
   id: string;
   /** File name as picked by the user. */
   name: string;
-  /** Format detected from the file signature. */
-  format: RasterFormat;
-  /** Size in pixels, after EXIF orientation. */
+  /**
+   * Format detected from the file signature. `svg` sources are opened in the
+   * editor directly and never converted.
+   */
+  format: SourceFormat;
+  /** Size in pixels, after EXIF orientation; for SVG the display size. */
   width: number;
   height: number;
-  /** MIME type of the re-encoded image. */
+  /** MIME type of the stored image (re-encoded raster or sanitised SVG). */
   mimeType: StoredImageType;
-  /** Size of the re-encoded image, in bytes. */
+  /** Size of the stored image, in bytes. */
   bytes: number;
   /** Size of the uploaded file, in bytes. */
   originalBytes: number;

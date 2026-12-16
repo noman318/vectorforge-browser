@@ -7,19 +7,19 @@ import { z } from "@/lib/validation";
 
 import { OPTION_RANGES } from "@/lib/config/limits";
 import { BACKGROUND_DEFAULTS } from "@/lib/config/presets";
-import { CONVERSION_MODES, LEVELS, RASTER_FORMATS, STORED_IMAGE_TYPES } from "@/types/conversion";
+import { CONVERSION_MODES, LEVELS, SOURCE_FORMATS, STORED_IMAGE_TYPES } from "@/types/conversion";
 
 /** Longest file name kept; longer names are cut when saving. */
 export const MAX_NAME_LENGTH = 255;
 
 const positiveInt = z.number().int().positive();
 
-/** The re-encoded original image of a record; its bytes live in `blobs`. */
+/** The original of a record (re-encoded raster or sanitised SVG); its bytes live in `blobs`. */
 export const storedImageSchema = z.object({
   /** Key of the image in the `blobs` store. */
   blobId: z.string().min(1),
   /** Format of the uploaded file, detected from its signature. */
-  format: z.enum(RASTER_FORMATS),
+  format: z.enum(SOURCE_FORMATS),
   /** MIME type of the stored (re-encoded) blob. */
   mimeType: z.enum(STORED_IMAGE_TYPES),
   /** Size in pixels. */
@@ -75,6 +75,21 @@ export const storedResultSchema = z.object({
 });
 export type StoredResult = z.infer<typeof storedResultSchema>;
 
+/**
+ * The edited SVG of a record (AGENTS.md §4.4, §4.5): the latest editor state
+ * of the result (or of an opened SVG file), serialised from the editor model.
+ * Its markup lives in `blobs` (`image/svg+xml`). Removed when a new result
+ * replaces the one it was made from.
+ */
+export const storedEditsSchema = z.object({
+  blobId: z.string().min(1),
+  /** Size of the SVG markup, in bytes. */
+  bytes: z.number().int().nonnegative(),
+  /** When the edits were last saved, in milliseconds since the epoch. */
+  savedAt: z.number().int().nonnegative(),
+});
+export type StoredEdits = z.infer<typeof storedEditsSchema>;
+
 export const conversionRecordSchema = z.object({
   id: z.string().min(1),
   /** File name as uploaded, used for display and download names. */
@@ -88,6 +103,8 @@ export const conversionRecordSchema = z.object({
   settings: conversionOptionsSchema.optional(),
   /** The latest successful result. Kept when a later attempt fails. */
   result: storedResultSchema.optional(),
+  /** Edits of the result, or of the original when it is an SVG file. Added in Phase 4. */
+  edited: storedEditsSchema.optional(),
   /** User-facing reason of the latest failure. */
   errorMessage: z.string().max(500).optional(),
 });
@@ -107,4 +124,5 @@ export type BlobEntry = z.infer<typeof blobEntrySchema>;
 export const recordBlobRefsSchema = z.object({
   original: z.object({ blobId: z.string() }).partial().optional(),
   result: z.object({ blobId: z.string() }).partial().optional(),
+  edited: z.object({ blobId: z.string() }).partial().optional(),
 });

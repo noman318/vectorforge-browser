@@ -16,6 +16,7 @@ import {
   recordBlobRefsSchema,
   type BlobEntry,
   type ConversionRecord,
+  type StoredEdits,
   type StoredImage,
   type StoredResult,
 } from "@/storage/schemas";
@@ -114,7 +115,8 @@ export function markConverting(id: string, settings: ConversionOptions): Promise
 
 /**
  * Stores a conversion result (already sanitised) and marks the record done,
- * replacing any earlier result blob — all in one transaction.
+ * replacing any earlier result blob — all in one transaction. Edits of the
+ * earlier result are deleted with it: they belong to that result.
  */
 export function saveResult(
   id: string,
@@ -128,6 +130,7 @@ export function saveResult(
     const blobs = tx.objectStore(STORE_BLOBS);
     const record = await readRecord(conversions, id);
     if (record.result) await requestResult(blobs.delete(record.result.blobId));
+    if (record.edited) await requestResult(blobs.delete(record.edited.blobId));
     await requestResult(blobs.add(blobEntry));
     const updated: ConversionRecord = {
       ...record,
@@ -136,9 +139,30 @@ export function saveResult(
       result: { ...meta, blobId: blobEntry.id, bytes: blob.size },
       errorMessage: undefined,
     };
+    delete updated.edited;
     await requestResult(conversions.put(updated));
     return null;
   }).then(() => undefined);
+}
+
+/**
+ * Stores the edited SVG of a record, replacing earlier edits, in one
+ * transaction. `svg` is serialised from the editor model, which was built
+ * from sanitised markup and only takes validated values.
+ */
+export function saveEdits(id: string, svg: string): Promise<StoredEdits> {
+  const blob = new Blob([svg], { type: "image/svg+xml" });
+  const blobEntry: BlobEntry = { id: crypto.randomUUID(), blob };
+  const edited: StoredEdits = { blobId: blobEntry.id, bytes: blob.size, savedAt: Date.now() };
+  return withTransaction([STORE_CONVERSIONS, STORE_BLOBS], "readwrite", async (tx) => {
+    const conversions = tx.objectStore(STORE_CONVERSIONS);
+    const blobs = tx.objectStore(STORE_BLOBS);
+    const record = await readRecord(conversions, id);
+    if (record.edited) await requestResult(blobs.delete(record.edited.blobId));
+    await requestResult(blobs.add(blobEntry));
+    await requestResult(conversions.put({ ...record, updatedAt: edited.savedAt, edited }));
+    return edited;
+  });
 }
 
 /** Records a failed or cancelled attempt. An earlier result is kept. */
@@ -187,7 +211,8 @@ async function deleteRecordAndBlobs(
   const raw: unknown = await requestResult(conversions.get(id));
   const refs = recordBlobRefsSchema.safeParse(raw);
   if (refs.success) {
-    for (const blobId of [refs.data.original?.blobId, refs.data.result?.blobId]) {
+    const { original, result, edited } = refs.data;
+    for (const blobId of [original?.blobId, result?.blobId, edited?.blobId]) {
       if (blobId) await requestResult(blobs.delete(blobId));
     }
   }

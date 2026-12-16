@@ -3,7 +3,7 @@ export const UPLOAD_ERROR_CODES = [
   "empty-file",
   "file-too-large",
   "unsupported-format",
-  "svg-not-available",
+  "unsafe-svg",
   "dimensions-too-large",
   "corrupt-image",
   "too-large-for-browser",

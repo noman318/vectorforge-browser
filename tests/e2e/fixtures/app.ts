@@ -21,6 +21,7 @@ export interface StoredContents {
     status: string;
     original?: { blobId?: string };
     result?: { blobId?: string; width?: number; height?: number };
+    edited?: { blobId?: string; bytes?: number };
     settings?: { mode?: string };
   }[];
   blobs: { id: string; size: number; type: string; containsMarker: boolean; text?: string }[];
@@ -82,6 +83,42 @@ export function putRawRecord(page: Page, record: unknown): Promise<void> {
     });
     db.close();
   }, record);
+}
+
+/**
+ * Alpha of every pixel of the editor canvas named `label` (an inline SVG),
+ * drawn at `width`×`height` without the selection outline. Row by row.
+ */
+export function canvasAlpha(page: Page, label: string, width: number, height: number): Promise<number[]> {
+  return page.evaluate(
+    async ({ label, width, height }) => {
+      const svg = document.querySelector(`svg[aria-label="${label}"]`);
+      if (!svg) throw new Error(`No canvas "${label}"`);
+      const clone = svg.cloneNode(true) as SVGSVGElement;
+      clone.querySelector("[data-vf-overlay]")?.remove();
+      clone.removeAttribute("style");
+      clone.setAttribute("width", String(width));
+      clone.setAttribute("height", String(height));
+      const url = URL.createObjectURL(
+        new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml" }),
+      );
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("No 2D context");
+      context.drawImage(image, 0, 0, width, height);
+      URL.revokeObjectURL(url);
+      const data = context.getImageData(0, 0, width, height).data;
+      const alpha: number[] = [];
+      for (let offset = 3; offset < data.length; offset += 4) alpha.push(data[offset] ?? 0);
+      return alpha;
+    },
+    { label, width, height },
+  );
 }
 
 /** Waits until the storage status line has finished checking. */

@@ -7,6 +7,7 @@ import { CHECKERBOARD, PreviewCard } from "@/features/convert/components/preview
 import { getPreviewPixels } from "@/features/convert/preview-pixels";
 import { getSourceBlob } from "@/features/upload/source-blob";
 import { formatBytes, formatDimensions } from "@/lib/format";
+import { purifySvg } from "@/lib/svg/purify";
 import {
   useConverterStore,
   type BackgroundPreviewInfo,
@@ -19,6 +20,7 @@ const FORMAT_LABELS: Record<SourceImage["format"], string> = {
   jpeg: "JPEG",
   webp: "WebP",
   bmp: "BMP",
+  svg: "SVG",
 };
 
 const SAVE_LABELS: Record<SaveStatus, { text: string; tone: string }> = {
@@ -88,13 +90,25 @@ export function SourcePreview({ source, saveStatus }: SourcePreviewProps) {
     const image = imageRef.current;
     const blob = getSourceBlob(source.id);
     if (!image || !blob) return;
-    const url = URL.createObjectURL(blob);
-    image.src = url;
-    return () => {
-      image.removeAttribute("src");
-      URL.revokeObjectURL(url);
+    let url: string | null = null;
+    let stale = false;
+    const show = (shown: Blob) => {
+      if (stale) return;
+      url = URL.createObjectURL(shown);
+      image.src = url;
     };
-  }, [source.id]);
+    if (source.format === "svg") {
+      // Second sanitising pass before rendering (AGENTS.md §10).
+      void blob.text().then((svg) => show(new Blob([purifySvg(svg)], { type: "image/svg+xml" })));
+    } else {
+      show(blob);
+    }
+    return () => {
+      stale = true;
+      image.removeAttribute("src");
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [source.id, source.format]);
 
   const save = SAVE_LABELS[saveStatus];
 

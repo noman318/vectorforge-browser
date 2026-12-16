@@ -18,15 +18,15 @@ A basic image-to-SVG converter that runs entirely in the browser. Convert an ima
 | 1 | Upload and storage | Done |
 | 2 | Conversion | Done |
 | 3 | Background removal | Done |
-| 4 | Basic editing (colours, text) | Not started |
+| 4 | Basic editing (colours, text) | Done |
 | 5 | Download and history | Not started |
 | 6 | Polish and release | Not started |
 
 Phase details and exit criteria: `AGENTS.md` §12. Status values: *Not started*, *In progress*, *Done*, *Blocked*.
 
-**Current state:** Phases 0–3 done. Background removal: border flood fill from the dominant border colour with a tolerance slider, live preview at the traced size, transparency kept (including holes). Upload and storage as in Phase 1. Conversion: Colour, Black & white and Photo modes with colours/threshold, detail and smoothness settings; VTracer (WebAssembly) in `src/workers/convert.worker.ts`; sanitise + SVGO + `viewBox` in the worker; DOMPurify before rendering; honest stages with elapsed time; Cancel and a 120 s timeout terminate the worker; results and settings saved to IndexedDB. 31 Playwright tests pass on Chromium (WebKit: see Decisions). Git on `develop`; Phases 0–2 committed, Phase 3 staged. No remote.
+**Current state:** Phases 0–4 done. Editing: SVG files open directly in the editor (sanitised on import); traced results open in the editor canvas. Palette recolour, single-shape fill (click on the canvas), background colour, text content/colour/size/font, undo/redo (buttons and Ctrl/⌘+Z, Ctrl/⌘+Shift+Z, Esc deselects); edits saved to IndexedDB as an edited SVG. Background removal, conversion, upload and storage as in Phases 1–3. 35 Playwright tests pass on Chromium (WebKit: see Decisions). Git on `develop`; Phases 0–3 committed, Phase 4 staged. No remote.
 
-**Next step:** Phase 4 — basic editing (SVG model, palette recolour, single-shape fill, background colour, text editing, undo/redo).
+**Next step:** Phase 5 — SVG and PNG download; recent conversions list with reopen (including saved edits), delete, clear all, storage usage.
 
 **Decisions made:**
 
@@ -185,6 +185,20 @@ A static export cannot send headers itself. The CSP is embedded as a `<meta>` ta
 - [x] Fixed: the Colours and Threshold sliders had no accessible name (a wrapping `<label>` bound to the `<output>`); one `Slider` component now labels them with `htmlFor`.
 - [x] E2E: plain background traced without background shapes (transparent corners); tolerance controls how much of a noisy background is removed; preview and result agree on transparency for > 98 % of pixels; transparent images keep transparency and holes in Colour, Photo and Black & white.
 
+
+---
+
+## Phase 4 checklist
+
+- [x] SVG import: signature-detected SVG files are sanitised in the import worker (entities rejected, allowlist plugin, root size normalised to px + `viewBox`, 10 MB cap) and stored sanitised; no conversion settings for them.
+- [x] Editor model, parser (from DOMPurify output) and serialiser (`src/features/editor/document/`); model additions recorded in `AGENTS.md` §7.
+- [x] Commands as plain data with pure apply/revert: recolour, change fill, change text, change text style, set background; merged picker drags are one undo step; undo history capped at 200 steps.
+- [x] Canvas: inline React rendering of the model (memoised per element, so edits re-render only what changed), click to select, selection outline.
+- [x] Panels: palette, selected shape fill, background (transparent or colour), text list (content, colour, size, web-safe font), undo/redo buttons with shortcuts, save status. Traced results say they contain no editable text.
+- [x] Edits saved as `record.edited` (own blob) 300 ms after each change; a new conversion drops them, with a note before converting again.
+- [x] Measured: a 10,000-shape SVG opens in about 1.3 s; dragging a palette colour across it takes 35–45 ms per frame.
+- [x] E2E: palette recolour with exact undo/redo (buttons and keys) and merged drags; single-shape fill, Esc, background colour; text content/colour/size/font with exact undo/redo, saved with loose text kept; hostile SVG sanitised with no outside requests; SVG rejections (entities, no size, malformed).
+
 ---
 
 ## Project layout (target)
@@ -235,6 +249,13 @@ Copy only what the basic scope needs; the editor here is much smaller (no shape 
 ## Session log
 
 Newest first. One entry per working session: date, what was done, what is next, anything blocked.
+
+### 2026-12-16 (Phase 4)
+
+- Phase 4 done: SVG import, editor model and commands, canvas, colour/background/text panels, undo/redo, edits saved to IndexedDB.
+- No new dependencies. Existing tests now read the result from the inline canvas instead of an `<img>`.
+- Checked layout at 1280 px and 390 px: no horizontal scroll.
+- **Next:** Phase 5 — download and history.
 
 ### 2026-12-16 (Phase 3)
 

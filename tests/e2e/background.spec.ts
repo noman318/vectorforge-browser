@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { readStorage, uploadAndSave, waitForStorageCheck } from "./fixtures/app";
+import { canvasAlpha, readStorage, uploadAndSave, waitForStorageCheck } from "./fixtures/app";
 import { makeLogoPng, makeRgbaPng } from "./fixtures/images";
 
 const convertButton = (page: Page) => page.getByRole("button", { name: /^Convert (to SVG|again)$/ });
@@ -39,21 +39,12 @@ function fills(svg: string): [number, number, number][] {
 const isWhitish = ([r, g, b]: [number, number, number]) => r > 200 && g > 200 && b > 200;
 const isBlackish = ([r, g, b]: [number, number, number]) => r < 60 && g < 60 && b < 60;
 
-/** Alpha of the rendered result at the given fractions of its width and height. */
-function resultAlphaAt(page: Page, points: [number, number][]): Promise<number[]> {
-  return page.getByRole("img", { name: "Traced SVG result" }).evaluate(async (image: HTMLImageElement, points) => {
-    await image.decode();
-    const canvas = document.createElement("canvas");
-    canvas.width = image.naturalWidth;
-    canvas.height = image.naturalHeight;
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("No 2D context");
-    context.drawImage(image, 0, 0);
-    return points.map(
-      ([fx, fy]) =>
-        context.getImageData(Math.floor(fx * canvas.width), Math.floor(fy * canvas.height), 1, 1).data[3] ?? -1,
-    );
-  }, points);
+/** Alpha of the rendered result (at its SVG size) at the given fractions of its width and height. */
+async function resultAlphaAt(page: Page, points: [number, number][]): Promise<number[]> {
+  const details = (await page.getByRole("region", { name: "SVG result" }).textContent()) ?? "";
+  const [, width = 0, height = 0] = (/(\d+) × (\d+) px/.exec(details) ?? []).map(Number);
+  const alpha = await canvasAlpha(page, "Traced SVG result", width, height);
+  return points.map(([fx, fy]) => alpha[Math.floor(fy * height) * width + Math.floor(fx * width)] ?? -1);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -135,26 +126,15 @@ test("the preview matches the traced result", async ({ page }) => {
   await convert(page);
 
   // Compare transparency pixel by pixel at the preview's (traced) size.
-  const mismatch = await page.evaluate(async () => {
-    const preview = document.querySelector<HTMLCanvasElement>('canvas[aria-label="Background removal preview"]');
-    const result = document.querySelector<HTMLImageElement>('img[alt="Traced SVG result"]');
-    if (!preview || !result) throw new Error("Preview or result missing");
-    await result.decode();
-    const { width, height } = preview;
-    const expected = preview.getContext("2d")?.getImageData(0, 0, width, height).data;
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const context = canvas.getContext("2d");
-    if (!expected || !context) throw new Error("No 2D context");
-    context.drawImage(result, 0, 0, width, height);
-    const actual = context.getImageData(0, 0, width, height).data;
-    let different = 0;
-    for (let offset = 3; offset < actual.length; offset += 4) {
-      if ((expected[offset] ?? 0) > 127 !== (actual[offset] ?? 0) > 127) different++;
-    }
-    return different / (width * height);
+  const preview = await previewCanvas(page).evaluate((canvas: HTMLCanvasElement) => {
+    const data = canvas.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height).data ?? [];
+    const alpha: number[] = [];
+    for (let offset = 3; offset < data.length; offset += 4) alpha.push(data[offset] ?? 0);
+    return { width: canvas.width, height: canvas.height, alpha };
   });
+  const result = await canvasAlpha(page, "Traced SVG result", preview.width, preview.height);
+  const different = preview.alpha.filter((value, index) => value > 127 !== (result[index] ?? 0) > 127).length;
+  const mismatch = different / (preview.width * preview.height);
   // Only curve-smoothed edges may differ.
   expect(mismatch).toBeLessThan(0.02);
 });

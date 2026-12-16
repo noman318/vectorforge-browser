@@ -1,36 +1,27 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 
-import { CHECKERBOARD, PreviewCard } from "@/features/convert/components/preview-card";
-import { getResultSvg } from "@/features/convert/result-svg";
+import { PreviewCard } from "@/features/convert/components/preview-card";
+import { EditorCanvas } from "@/features/editor/components/editor-canvas";
 import { formatBytes, formatDimensions } from "@/lib/format";
-import { purifySvg } from "@/lib/svg/purify";
 import { isJobRunning, useConverterStore } from "@/store/converter-store";
+import { useEditorStore } from "@/store/editor-store";
 
 /**
- * The traced SVG. Rendered as an `<img>` from a blob URL — scripts never run
- * in image documents — after DOMPurify's second sanitising pass.
+ * The traced SVG, shown in the editor canvas: rendered inline from the
+ * editor model, which was parsed from markup purified with DOMPurify.
  */
 export function ResultPreview() {
   const { result, running } = useConverterStore(
     useShallow((state) => ({ result: state.result, running: isJobRunning(state.jobStatus) })),
   );
-  const imageRef = useRef<HTMLImageElement>(null);
-  const resultId = result?.id;
-
-  useEffect(() => {
-    const image = imageRef.current;
-    const svg = resultId ? getResultSvg(resultId) : null;
-    if (!image || !svg) return;
-    const url = URL.createObjectURL(new Blob([purifySvg(svg)], { type: "image/svg+xml" }));
-    image.src = url;
-    return () => {
-      image.removeAttribute("src");
-      URL.revokeObjectURL(url);
-    };
-  }, [resultId]);
+  const { loaded, loadError } = useEditorStore(
+    useShallow((state) => ({
+      loaded: result !== null && state.documentKey === result.id && state.document !== null,
+      loadError: result !== null && state.documentKey === result.id ? state.loadError : null,
+    })),
+  );
 
   return (
     <PreviewCard
@@ -50,21 +41,44 @@ export function ResultPreview() {
           : []
       }
     >
-      {result ? (
-        // eslint-disable-next-line @next/next/no-img-element -- blob URL of sanitised SVG markup
-        <img
-          ref={imageRef}
-          alt="Traced SVG result"
-          width={result.width}
-          height={result.height}
-          className={`h-auto max-h-[60vh] w-auto max-w-full object-contain ${CHECKERBOARD} ${running ? "opacity-50" : ""}`}
-        />
+      {loaded ? (
+        <EditorCanvas label="Traced SVG result" disabled={running} />
+      ) : loadError ? (
+        <p role="alert" className="max-w-xs text-center text-sm text-vf-danger">
+          {loadError}
+        </p>
       ) : (
         <p className="max-w-xs text-center text-sm text-vf-text-secondary">
-          {running
-            ? "The result appears here when tracing finishes."
-            : "Choose your settings and convert. The SVG appears here, next to the original."}
+          {result
+            ? "Opening the result…"
+            : running
+              ? "The result appears here when tracing finishes."
+              : "Choose your settings and convert. The SVG appears here, next to the original."}
         </p>
+      )}
+    </PreviewCard>
+  );
+}
+
+/** An opened SVG file in the editor canvas, next to the original. */
+export function EditedSvgPreview({ sourceId }: { sourceId: string }) {
+  const { loaded, loadError } = useEditorStore(
+    useShallow((state) => ({
+      loaded: state.documentKey === sourceId && state.document !== null,
+      loadError: state.documentKey === sourceId ? state.loadError : null,
+    })),
+  );
+
+  return (
+    <PreviewCard title="Edited SVG" details={[]}>
+      {loaded ? (
+        <EditorCanvas label="Edited SVG" />
+      ) : loadError ? (
+        <p role="alert" className="max-w-xs text-center text-sm text-vf-danger">
+          {loadError}
+        </p>
+      ) : (
+        <p className="max-w-xs text-center text-sm text-vf-text-secondary">Opening the SVG…</p>
       )}
     </PreviewCard>
   );

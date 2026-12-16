@@ -6,11 +6,16 @@ export type ConversionMode = (typeof CONVERSION_MODES)[number];
 export const RASTER_FORMATS = ["png", "jpeg", "webp", "bmp"] as const;
 export type RasterFormat = (typeof RASTER_FORMATS)[number];
 
+/** Formats an upload may have: rasters to trace, or SVG files opened for editing (§4.1). */
+export const SOURCE_FORMATS = [...RASTER_FORMATS, "svg"] as const;
+export type SourceFormat = (typeof SOURCE_FORMATS)[number];
+
 /**
- * MIME types of the re-encoded originals kept in storage. JPEG uploads stay
- * JPEG (photos would grow several times as PNG); everything else becomes PNG.
+ * MIME types of the originals kept in storage. JPEG uploads stay JPEG
+ * (photos would grow several times as PNG); other rasters become PNG; SVG
+ * files are stored sanitised.
  */
-export const STORED_IMAGE_TYPES = ["image/png", "image/jpeg"] as const;
+export const STORED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/svg+xml"] as const;
 export type StoredImageType = (typeof STORED_IMAGE_TYPES)[number];
 
 /** Three-step level used by the Detail and Smoothness settings (AGENTS.md §4.2). */

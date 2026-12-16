@@ -6,6 +6,7 @@ import { useShallow } from "zustand/react/shallow";
 
 import { cancelConversion, runConversion } from "@/features/convert/run-conversion";
 import { isJobRunning, useConverterStore, type JobStatus } from "@/store/converter-store";
+import { useEditorStore } from "@/store/editor-store";
 
 const STAGE_LABELS: Partial<Record<JobStatus, string>> = {
   preparing: "Preparing…",
@@ -47,6 +48,7 @@ export function ConversionControls() {
       result: state.result,
     })),
   );
+  const edited = useEditorStore((state) => state.documentKey === result?.id && state.undoStack.length > 0);
   const running = isJobRunning(jobStatus);
   const stageLabel = STAGE_LABELS[jobStatus];
 
@@ -84,6 +86,12 @@ export function ConversionControls() {
           ) : null}
         </div>
       </div>
+
+      {edited && !running ? (
+        <p className="text-sm text-vf-text-secondary">
+          Converting again makes a new result; your edits to the current one are replaced.
+        </p>
+      ) : null}
 
       {jobStatus === "failed" && jobError ? (
         <p
