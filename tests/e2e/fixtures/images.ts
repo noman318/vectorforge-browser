@@ -57,6 +57,47 @@ export function makePng(
   ]);
 }
 
+/** An RGBA PNG whose pixels come from `pixel(x, y)` → `[r, g, b, a]`. */
+export function makeRgbaPng(
+  width: number,
+  height: number,
+  pixel: (x: number, y: number) => readonly [number, number, number, number],
+): Buffer {
+  const rows: Buffer[] = [];
+  for (let y = 0; y < height; y++) {
+    const row = Buffer.alloc(1 + width * 4);
+    for (let x = 0; x < width; x++) row.set(pixel(x, y), 1 + x * 4);
+    rows.push(row);
+  }
+  return Buffer.concat([
+    PNG_SIGNATURE,
+    ihdr(width, height),
+    pngChunk("IDAT", deflateSync(Buffer.concat(rows))),
+    pngChunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+/**
+ * A "logo": a red disc and a blue square on a background. `noise` adds up to
+ * ± that much to each background channel, like JPEG artefacts or paper grain.
+ */
+export function makeLogoPng(
+  width: number,
+  height: number,
+  { background = [255, 255, 255], noise = 0 }: { background?: readonly [number, number, number]; noise?: number } = {},
+): Buffer {
+  let seed = 7;
+  const random = () => ((seed = (seed * 1103515245 + 12345) >>> 0) >>> 16) / 65536;
+  const clamp = (value: number) => Math.max(0, Math.min(255, Math.round(value)));
+  return makeRgbaPng(width, height, (x, y) => {
+    if ((x - width * 0.3) ** 2 + (y - height * 0.5) ** 2 < (height * 0.25) ** 2) return [200, 30, 30, 255];
+    if (x > width * 0.6 && x < width * 0.85 && y > height * 0.25 && y < height * 0.75) return [30, 60, 200, 255];
+    const [r, g, b] = background;
+    const vary = (channel: number) => clamp(channel + (random() * 2 - 1) * noise);
+    return [vary(r), vary(g), vary(b), 255];
+  });
+}
+
 /** A PNG header claiming `width` × `height`, followed by data that is not an image. */
 export function makeBrokenPng(width: number, height: number): Buffer {
   return Buffer.concat([

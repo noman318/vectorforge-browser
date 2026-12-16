@@ -26,6 +26,10 @@ export interface ConversionOptions {
   threshold: number;
   detail: Level;
   smoothness: Level;
+  /** Remove the background before tracing (AGENTS.md §4.3). */
+  removeBackground: boolean;
+  /** How far a colour may differ from the background colour and still be removed, 0–100 (%). */
+  backgroundTolerance: number;
 }
 
 /** Worker stages, in order (AGENTS.md §6). */

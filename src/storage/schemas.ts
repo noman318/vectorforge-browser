@@ -6,6 +6,7 @@
 import { z } from "@/lib/validation";
 
 import { OPTION_RANGES } from "@/lib/config/limits";
+import { BACKGROUND_DEFAULTS } from "@/lib/config/presets";
 import { CONVERSION_MODES, LEVELS, RASTER_FORMATS, STORED_IMAGE_TYPES } from "@/types/conversion";
 
 /** Longest file name kept; longer names are cut when saving. */
@@ -52,6 +53,13 @@ export const conversionOptionsSchema = z.object({
   threshold: z.number().int().min(OPTION_RANGES.threshold.min).max(OPTION_RANGES.threshold.max),
   detail: z.enum(LEVELS),
   smoothness: z.enum(LEVELS),
+  // Added in Phase 3; records saved earlier have neither field.
+  removeBackground: z.boolean().default(BACKGROUND_DEFAULTS.removeBackground),
+  backgroundTolerance: z
+    .number()
+    .min(OPTION_RANGES.backgroundTolerance.min)
+    .max(OPTION_RANGES.backgroundTolerance.max)
+    .default(BACKGROUND_DEFAULTS.backgroundTolerance),
 });
 
 /** The traced SVG of a record; its markup lives in `blobs` (`image/svg+xml`). */

@@ -9,9 +9,11 @@ export interface SvgSize {
   /** Size of the original image: the SVG's `width` and `height`. */
   width: number;
   height: number;
+  /** Where the traced image starts inside the traced pixels (transparent padding), in px. */
+  offset: number;
 }
 
-/** Sets the root `viewBox` to the traced size and `width`/`height` to the original. */
+/** Sets the root `viewBox` to the traced image and `width`/`height` to the original size. */
 function dimensionsPlugin(size: SvgSize): CustomPlugin {
   return {
     name: "vectorforgeDimensions",
@@ -19,7 +21,7 @@ function dimensionsPlugin(size: SvgSize): CustomPlugin {
       element: {
         enter(node, parentNode) {
           if (node.name !== "svg" || parentNode.type !== "root") return;
-          node.attributes.viewBox = `0 0 ${size.traceWidth} ${size.traceHeight}`;
+          node.attributes.viewBox = `${size.offset} ${size.offset} ${size.traceWidth} ${size.traceHeight}`;
           node.attributes.width = String(size.width);
           node.attributes.height = String(size.height);
         },

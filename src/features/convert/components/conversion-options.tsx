@@ -2,7 +2,9 @@
 
 import { useShallow } from "zustand/react/shallow";
 
+import { BackgroundOptions } from "@/features/convert/components/background-options";
 import { Segmented } from "@/features/convert/components/segmented";
+import { Slider } from "@/features/convert/components/slider";
 import { OPTION_RANGES } from "@/lib/config/limits";
 import { MODE_PRESETS } from "@/lib/config/presets";
 import { isJobRunning, useConverterStore } from "@/store/converter-store";
@@ -17,10 +19,7 @@ const LEVEL_OPTIONS: readonly { value: Level; label: string }[] = [
   { value: "high", label: "High" },
 ];
 
-const sliderClass =
-  "w-full accent-vf-accent disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vf-accent";
-
-/** Basic conversion settings (AGENTS.md §4.2), all shown together. */
+/** Basic conversion settings (AGENTS.md §4.2, §4.3), all shown together. */
 export function ConversionOptions() {
   const { options, running } = useConverterStore(
     useShallow((state) => ({ options: state.options, running: isJobRunning(state.jobStatus) })),
@@ -49,43 +48,25 @@ export function ConversionOptions() {
       </div>
 
       {isBlackWhite ? (
-        <label className="flex flex-col gap-1.5">
-          <span className="flex items-baseline justify-between text-sm font-medium">
-            Threshold
-            <output className="font-mono text-vf-text-secondary tabular-nums">{options.threshold}</output>
-          </span>
-          <input
-            type="range"
-            min={OPTION_RANGES.threshold.min}
-            max={OPTION_RANGES.threshold.max}
-            value={options.threshold}
-            disabled={running}
-            onChange={(event) => updateOptions({ threshold: Number(event.target.value) })}
-            className={sliderClass}
-          />
-          <span className="text-sm text-vf-text-secondary">
-            Pixels darker than this become black. Raise it to keep faint lines.
-          </span>
-        </label>
+        <Slider
+          label="Threshold"
+          value={options.threshold}
+          min={OPTION_RANGES.threshold.min}
+          max={OPTION_RANGES.threshold.max}
+          disabled={running}
+          onChange={(threshold) => updateOptions({ threshold })}
+          hint="Pixels darker than this become black. Raise it to keep faint lines."
+        />
       ) : (
-        <label className="flex flex-col gap-1.5">
-          <span className="flex items-baseline justify-between text-sm font-medium">
-            Colours
-            <output className="font-mono text-vf-text-secondary tabular-nums">{options.colors}</output>
-          </span>
-          <input
-            type="range"
-            min={OPTION_RANGES.colors.min}
-            max={OPTION_RANGES.colors.max}
-            value={options.colors}
-            disabled={running}
-            onChange={(event) => updateOptions({ colors: Number(event.target.value) })}
-            className={sliderClass}
-          />
-          <span className="text-sm text-vf-text-secondary">
-            The most colours the result may use. Fewer colours give simpler shapes.
-          </span>
-        </label>
+        <Slider
+          label="Colours"
+          value={options.colors}
+          min={OPTION_RANGES.colors.min}
+          max={OPTION_RANGES.colors.max}
+          disabled={running}
+          onChange={(colors) => updateOptions({ colors })}
+          hint="The most colours the result may use. Fewer colours give simpler shapes."
+        />
       )}
 
       <div className="grid gap-5 sm:grid-cols-2">
@@ -104,6 +85,8 @@ export function ConversionOptions() {
           onChange={(smoothness) => updateOptions({ smoothness })}
         />
       </div>
+
+      <BackgroundOptions disabled={running} />
     </div>
   );
 }

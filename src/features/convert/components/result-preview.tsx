@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 
-import { PreviewCard } from "@/features/convert/components/preview-card";
+import { CHECKERBOARD, PreviewCard } from "@/features/convert/components/preview-card";
 import { getResultSvg } from "@/features/convert/result-svg";
 import { formatBytes, formatDimensions } from "@/lib/format";
 import { purifySvg } from "@/lib/svg/purify";
@@ -57,7 +57,7 @@ export function ResultPreview() {
           alt="Traced SVG result"
           width={result.width}
           height={result.height}
-          className={`h-auto max-h-[60vh] w-auto max-w-full object-contain ${running ? "opacity-50" : ""}`}
+          className={`h-auto max-h-[60vh] w-auto max-w-full object-contain ${CHECKERBOARD} ${running ? "opacity-50" : ""}`}
         />
       ) : (
         <p className="max-w-xs text-center text-sm text-vf-text-secondary">

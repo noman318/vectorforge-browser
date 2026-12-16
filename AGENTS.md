@@ -241,15 +241,18 @@ There is no backend. All persistence uses browser storage, behind small typed mo
 
 ```ts
 type WorkerRequest =
-  | { type: "convert"; id: string; image: ImageBitmap | ArrayBuffer; options: ConversionOptions }
-  | { type: "previewBackground"; id: string; image: ArrayBuffer; tolerance: number };
+  | { type: "convert"; id: string; image: ArrayBuffer; options: ConversionOptions }
+  | { type: "previewBackground"; id: string; image: ArrayBuffer; mode: ConversionMode; tolerance: number };
 
 type WorkerResponse =
   | { type: "status"; id: string; stage: "preparing" | "tracing" | "optimizing" }
   | { type: "done"; id: string; svg: string; width: number; height: number; ms: number }
+  | { type: "preview"; id: string; pixels: ArrayBuffer; width: number; height: number; removed: number; color: string | null }
   | { type: "error"; id: string; code: ConversionErrorCode; message: string };
 ```
 
+- The background preview runs the same preparation as the conversion (decode, downscale to the mode's budget, removal, alpha hardening), so it shows exactly the pixels that are traced. It carries `mode` because each mode has its own budget.
+- **Transparency:** alpha is hardened to 0 or 255 before tracing. VTracer traces transparent pixels as black unless enough of them sit on a few sampled rows, so colour modes add a 1 px transparent border (the `viewBox` is offset by it) and black & white paints transparent pixels white (`src/lib/processing/background.ts`).
 - **Cancel / timeout:** `worker.terminate()` and create a fresh worker for the next job. This is the only reliable way to stop WebAssembly mid-trace.
 - The WebAssembly module is lazy-loaded the first time a conversion starts. `@visioncortex/vtracer` ships a Node-only loader, so `npm run vtracer:sync` copies its `.wasm` and generates a browser loader into `src/lib/processing/vtracer/` (committed; regenerate after upgrading).
 - Sanitising runs in the worker as an SVGO plugin (no DOM needed), in the same pass as optimisation; DOMPurify is the second pass on the main thread before rendering.

@@ -17,16 +17,16 @@ A basic image-to-SVG converter that runs entirely in the browser. Convert an ima
 | 0 | Foundation | Done |
 | 1 | Upload and storage | Done |
 | 2 | Conversion | Done |
-| 3 | Background removal | Not started |
+| 3 | Background removal | Done |
 | 4 | Basic editing (colours, text) | Not started |
 | 5 | Download and history | Not started |
 | 6 | Polish and release | Not started |
 
 Phase details and exit criteria: `AGENTS.md` §12. Status values: *Not started*, *In progress*, *Done*, *Blocked*.
 
-**Current state:** Phases 0–2 done. Upload and storage as in Phase 1. Conversion: Colour, Black & white and Photo modes with colours/threshold, detail and smoothness settings; VTracer (WebAssembly) in `src/workers/convert.worker.ts`; sanitise + SVGO + `viewBox` in the worker; DOMPurify before rendering; honest stages with elapsed time; Cancel and a 120 s timeout terminate the worker; results and settings saved to IndexedDB. 27 Playwright tests pass on Chromium and Firefox (WebKit: see Decisions). Git on `develop` (one commit: Phase 0); Phases 1–2 are staged, not committed. No remote.
+**Current state:** Phases 0–3 done. Background removal: border flood fill from the dominant border colour with a tolerance slider, live preview at the traced size, transparency kept (including holes). Upload and storage as in Phase 1. Conversion: Colour, Black & white and Photo modes with colours/threshold, detail and smoothness settings; VTracer (WebAssembly) in `src/workers/convert.worker.ts`; sanitise + SVGO + `viewBox` in the worker; DOMPurify before rendering; honest stages with elapsed time; Cancel and a 120 s timeout terminate the worker; results and settings saved to IndexedDB. 31 Playwright tests pass on Chromium (WebKit: see Decisions). Git on `develop`; Phases 0–2 committed, Phase 3 staged. No remote.
 
-**Next step:** Phase 3 — background removal (border flood fill with tolerance, preview, `previewBackground` worker message).
+**Next step:** Phase 4 — basic editing (SVG model, palette recolour, single-shape fill, background colour, text editing, undo/redo).
 
 **Decisions made:**
 
@@ -174,6 +174,19 @@ A static export cannot send headers itself. The CSP is embedded as a `<meta>` ta
 
 ---
 
+## Phase 3 checklist
+
+- [x] Remove background toggle and Tolerance slider (0–100 %, default 15 %), with an honest hint: it removes the border colour, it does not detect the subject.
+- [x] Removal (`src/lib/processing/background.ts`): dominant border colour (coarse groups, then the most common exact colour), 4-connected flood fill from the border through pixels within tolerance and through already-transparent pixels. Enclosed areas in the background colour are kept.
+- [x] Runs in the convert worker on the prepared (downscaled) pixels, before tracing.
+- [x] Preview: `previewBackground` worker message, same preparation as the conversion, drawn on a canvas over a checkerboard in the Original card; shows the background colour found and the share removed. Debounced 200 ms; outdated answers are dropped.
+- [x] Transparency kept: alpha hardened to 0/255; colour modes pad 1 px of transparency so VTracer always discards transparent pixels (it traced a transparent hole as black otherwise); black & white paints transparent pixels white.
+- [x] Settings stored with each record (`removeBackground`, `backgroundTolerance`; older records default to off).
+- [x] Fixed: the Colours and Threshold sliders had no accessible name (a wrapping `<label>` bound to the `<output>`); one `Slider` component now labels them with `htmlFor`.
+- [x] E2E: plain background traced without background shapes (transparent corners); tolerance controls how much of a noisy background is removed; preview and result agree on transparency for > 98 % of pixels; transparent images keep transparency and holes in Colour, Photo and Black & white.
+
+---
+
 ## Project layout (target)
 
 ```text
@@ -222,6 +235,13 @@ Copy only what the basic scope needs; the editor here is much smaller (no shape 
 ## Session log
 
 Newest first. One entry per working session: date, what was done, what is next, anything blocked.
+
+### 2026-12-16 (Phase 3)
+
+- Phase 3 done: background removal with tolerance and preview, transparency handling for VTracer, labelled sliders.
+- Preview of a 12 MP image in Colour mode takes about 0.9 s. Layout checked at 1280 px and 390 px.
+- No new dependencies.
+- **Next:** Phase 4 — basic editing.
 
 ### 2026-12-16 (Phase 2)
 

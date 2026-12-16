@@ -3,17 +3,20 @@
  *
  * Owns: the upload status and its error, metadata of the image being worked
  * on, whether it was saved to browser storage, the conversion settings, the
- * conversion job state and metadata of the result.
+ * background removal preview state, the conversion job state and metadata
+ * of the result.
  *
  * Must NOT own: the image (`Blob`), the SVG markup (can be megabytes; kept
- * out so devtools never serialises it), object URLs or workers. The image
- * lives in `src/features/upload/source-blob.ts` keyed by `source.id`, the
- * SVG in `src/features/convert/result-svg.ts` keyed by `result.id`.
+ * out so devtools never serialises it), preview pixels, object URLs or
+ * workers. The image lives in `src/features/upload/source-blob.ts` keyed by
+ * `source.id`, the SVG in `src/features/convert/result-svg.ts` keyed by
+ * `result.id`, preview pixels in `src/features/convert/preview-pixels.ts`
+ * keyed by `backgroundPreview.id`.
  * Not persisted: saved images and results live in IndexedDB.
  *
  * Used by: the upload panel, source preview, conversion options, status and
- * result preview, the upload flow (`upload-file.ts`) and the conversion flow
- * (`run-conversion.ts`).
+ * result preview, the upload flow (`upload-file.ts`), the conversion flow
+ * (`run-conversion.ts`) and the preview hook (`use-background-preview.ts`).
  */
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
@@ -73,6 +76,21 @@ export interface ResultInfo {
   ms: number;
 }
 
+export interface BackgroundPreviewInfo {
+  /** Keys the pixels in `preview-pixels.ts`. */
+  id: string;
+  /** Size of the preview: the traced size for the current mode, in pixels. */
+  width: number;
+  height: number;
+  /** Share of the image removed as background, 0–1. */
+  removed: number;
+  /** Background colour found on the border (`#rrggbb`); `null` if the border is already transparent. */
+  color: string | null;
+}
+
+/** `idle` while background removal is off; `loading` while the worker makes a preview. */
+export type PreviewStatus = "idle" | "loading" | "ready" | "failed";
+
 export interface ConverterState {
   /**
    * `importing` while the worker validates and re-encodes a file; `ready`
@@ -90,6 +108,15 @@ export interface ConverterState {
   recordId: string | null;
   /** Settings for the next conversion. Ranges: `OPTION_RANGES`. */
   options: ConversionOptions;
+  /** State of the background removal preview for the current source and settings. */
+  previewStatus: PreviewStatus;
+  /**
+   * The latest preview for the current source. Kept while a newer one is
+   * `loading` so the image does not flicker; cleared with a new source.
+   */
+  backgroundPreview: BackgroundPreviewInfo | null;
+  /** User-facing reason; `null` unless `previewStatus` is `failed`. */
+  previewError: string | null;
   /** Conversion job state for the current source. */
   jobStatus: JobStatus;
   /** When the running job started (ms since the epoch); `null` when none runs. */
@@ -111,10 +138,18 @@ export interface ConverterActions {
   sourceSaved: (sourceId: string, recordId: string) => void;
   /** Marks saving `sourceId` as failed; ignored if the source changed meanwhile. */
   sourceSaveFailed: (sourceId: string, reason: StorageErrorCode) => void;
-  /** Switches mode and loads that mode's preset settings. */
+  /** Switches mode and loads that mode's preset settings; background settings are kept. */
   setMode: (mode: ConversionMode) => void;
   /** Changes individual settings; callers keep values within `OPTION_RANGES`. */
   updateOptions: (changes: Partial<Omit<ConversionOptions, "mode">>) => void;
+  /** Marks a preview as being made. */
+  previewStarted: () => void;
+  /** Shows a finished preview; its pixels must already be in `preview-pixels.ts`. */
+  previewReady: (preview: BackgroundPreviewInfo) => void;
+  /** Records a failed preview. */
+  previewFailed: (message: string) => void;
+  /** Background removal turned off: no preview. */
+  previewCleared: () => void;
   /** Marks a job as started; clears the previous error. */
   conversionStarted: () => void;
   /** Records the stage the worker reported. Ignored when no job runs. */
@@ -128,6 +163,12 @@ export interface ConverterActions {
 }
 
 export type ConverterStore = ConverterState & ConverterActions;
+
+const NO_PREVIEW = {
+  previewStatus: "idle",
+  backgroundPreview: null,
+  previewError: null,
+} as const satisfies Partial<ConverterState>;
 
 const IDLE_JOB = {
   jobStatus: "idle",
@@ -149,6 +190,7 @@ function initialState(): ConverterState {
     saveStatus: "idle",
     recordId: null,
     options: MODE_PRESETS[usePreferencesStore.getState().defaultMode].options,
+    ...NO_PREVIEW,
     ...IDLE_JOB,
   };
 }
@@ -170,6 +212,7 @@ export const useConverterStore = create<ConverterStore>()(
             source,
             saveStatus: "saving",
             recordId: null,
+            ...NO_PREVIEW,
             ...IDLE_JOB,
           },
           false,
@@ -189,9 +232,31 @@ export const useConverterStore = create<ConverterStore>()(
           false,
           "converter/sourceSaveFailed",
         ),
-      setMode: (mode) => set({ options: MODE_PRESETS[mode].options }, false, "converter/setMode"),
+      setMode: (mode) =>
+        set(
+          (state) => ({
+            options: {
+              ...MODE_PRESETS[mode].options,
+              removeBackground: state.options.removeBackground,
+              backgroundTolerance: state.options.backgroundTolerance,
+            },
+          }),
+          false,
+          "converter/setMode",
+        ),
       updateOptions: (changes) =>
         set((state) => ({ options: { ...state.options, ...changes } }), false, "converter/updateOptions"),
+      previewStarted: () =>
+        set({ previewStatus: "loading", previewError: null }, false, "converter/previewStarted"),
+      previewReady: (preview) =>
+        set(
+          { previewStatus: "ready", backgroundPreview: preview, previewError: null },
+          false,
+          "converter/previewReady",
+        ),
+      previewFailed: (message) =>
+        set({ previewStatus: "failed", previewError: message }, false, "converter/previewFailed"),
+      previewCleared: () => set(NO_PREVIEW, false, "converter/previewCleared"),
       conversionStarted: () =>
         set(
           { jobStatus: "preparing", jobStartedAt: Date.now(), jobError: null },

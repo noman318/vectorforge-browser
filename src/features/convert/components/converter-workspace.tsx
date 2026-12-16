@@ -5,6 +5,7 @@ import { useShallow } from "zustand/react/shallow";
 import { ConversionControls } from "@/features/convert/components/conversion-controls";
 import { ConversionOptions } from "@/features/convert/components/conversion-options";
 import { ResultPreview } from "@/features/convert/components/result-preview";
+import { useBackgroundPreview } from "@/features/convert/use-background-preview";
 import { SourcePreview } from "@/features/upload/components/source-preview";
 import { useConverterStore } from "@/store/converter-store";
 
@@ -13,6 +14,7 @@ export function ConverterWorkspace() {
   const { source, saveStatus } = useConverterStore(
     useShallow((state) => ({ source: state.source, saveStatus: state.saveStatus })),
   );
+  useBackgroundPreview();
   if (!source) return null;
 
   return (

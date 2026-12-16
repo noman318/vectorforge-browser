@@ -12,22 +12,28 @@ export interface ModePreset {
   options: ConversionOptions;
 }
 
+/**
+ * Background removal starts off. A tolerance of 15 % removes plain and
+ * JPEG-noisy backgrounds but keeps anti-aliased edges of the subject.
+ */
+export const BACKGROUND_DEFAULTS = { removeBackground: false, backgroundTolerance: 15 } as const;
+
 /** Starting settings for each mode. */
 export const MODE_PRESETS: Record<ConversionMode, ModePreset> = {
   color: {
     label: "Colour",
     hint: "Logos, illustrations and general images.",
-    options: { mode: "color", colors: 8, threshold: 128, detail: "medium", smoothness: "medium" },
+    options: { mode: "color", colors: 8, threshold: 128, detail: "medium", smoothness: "medium", ...BACKGROUND_DEFAULTS },
   },
   blackWhite: {
     label: "Black & white",
     hint: "Line art, signatures and sketches.",
-    options: { mode: "blackWhite", colors: 2, threshold: 128, detail: "medium", smoothness: "medium" },
+    options: { mode: "blackWhite", colors: 2, threshold: 128, detail: "medium", smoothness: "medium", ...BACKGROUND_DEFAULTS },
   },
   photo: {
     label: "Photo",
     hint: "An artistic approximation of a photograph, not an exact copy.",
-    options: { mode: "photo", colors: 16, threshold: 128, detail: "low", smoothness: "medium" },
+    options: { mode: "photo", colors: 16, threshold: 128, detail: "low", smoothness: "medium", ...BACKGROUND_DEFAULTS },
   },
 };
 

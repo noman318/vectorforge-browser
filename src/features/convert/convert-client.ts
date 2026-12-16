@@ -3,12 +3,14 @@ import {
   CONVERSION_ERROR_CODES,
   CONVERSION_STAGES,
   type ConversionErrorCode,
+  type ConversionMode,
   type ConversionOptions,
   type ConversionStage,
 } from "@/types/conversion";
 import type { ConvertRequest, ConvertResponse } from "@/workers/convert-messages";
 
 export type ConvertedSvg = Omit<Extract<ConvertResponse, { type: "done" }>, "type" | "id">;
+export type BackgroundPreviewPixels = Omit<Extract<ConvertResponse, { type: "preview" }>, "type" | "id">;
 
 /** Why a conversion ended without a result. */
 export type ConversionFailureReason = ConversionErrorCode | "cancelled" | "timeout";
@@ -35,10 +37,14 @@ export interface ConversionHandle {
  *
  * The worker is reused between successful jobs so the WebAssembly module
  * stays compiled. Cancel, timeout and crashes terminate it; the next job
- * gets a fresh one. Only one job runs at a time.
+ * gets a fresh one. Only one conversion runs at a time; background previews
+ * share the worker.
  */
 let worker: Worker | null = null;
 let busy = false;
+
+/** Rejects every preview waiting on the current worker; called when it is discarded. */
+const previewAborts = new Set<() => void>();
 
 function getWorker(): Worker {
   if (!worker) {
@@ -53,6 +59,7 @@ function getWorker(): Worker {
 function discardWorker(): void {
   worker?.terminate();
   worker = null;
+  for (const abort of [...previewAborts]) abort();
 }
 
 function isResponse(data: unknown, id: string): data is ConvertResponse {
@@ -68,6 +75,15 @@ function isResponse(data: unknown, id: string): data is ConvertResponse {
         typeof message.width === "number" &&
         typeof message.height === "number" &&
         typeof message.ms === "number"
+      );
+    case "preview":
+      return (
+        message.pixels instanceof ArrayBuffer &&
+        typeof message.width === "number" &&
+        typeof message.height === "number" &&
+        message.pixels.byteLength === message.width * message.height * 4 &&
+        typeof message.removed === "number" &&
+        (message.color === null || (typeof message.color === "string" && /^#[0-9a-f]{6}$/.test(message.color)))
       );
     case "error":
       return (
@@ -129,7 +145,7 @@ export function startConversion(
       if (!isResponse(response, id)) return;
       if (response.type === "status") onStage(response.stage);
       else if (response.type === "error") finish(new ConversionFailure(response.code, response.message));
-      else {
+      else if (response.type === "done") {
         finish(null, { svg: response.svg, width: response.width, height: response.height, ms: response.ms });
       }
     };
@@ -161,4 +177,73 @@ export function startConversion(
       settle?.(new ConversionFailure("cancelled", "Conversion cancelled."));
     },
   };
+}
+
+/**
+ * Asks the worker for the background removal preview of `image` (AGENTS.md
+ * §4.3). Rejects with `ConversionFailure` — `cancelled` when the worker is
+ * discarded by a cancelled conversion meanwhile. Callers ignore answers to
+ * requests that are no longer the latest.
+ */
+export function requestBackgroundPreview(
+  image: Blob,
+  mode: ConversionMode,
+  tolerance: number,
+): Promise<BackgroundPreviewPixels> {
+  const id = crypto.randomUUID();
+  return new Promise<BackgroundPreviewPixels>((resolve, reject) => {
+    const target = getWorker();
+    let finished = false;
+
+    const finish = (failure: ConversionFailure | null, value?: BackgroundPreviewPixels) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timer);
+      previewAborts.delete(abort);
+      target.removeEventListener("message", onMessage);
+      target.removeEventListener("error", onError);
+      if (failure) reject(failure);
+      else if (value) resolve(value);
+    };
+    const abort = () => finish(new ConversionFailure("cancelled", "The preview was stopped."));
+    previewAborts.add(abort);
+
+    const timer = setTimeout(
+      () => finish(new ConversionFailure("timeout", "The preview took too long.")),
+      JOB_LIMITS.previewTimeoutMs,
+    );
+
+    const onMessage = (event: MessageEvent<unknown>) => {
+      const response = event.data;
+      if (!isResponse(response, id)) return;
+      if (response.type === "preview") {
+        finish(null, {
+          pixels: response.pixels,
+          width: response.width,
+          height: response.height,
+          removed: response.removed,
+          color: response.color,
+        });
+      } else if (response.type === "error") {
+        finish(new ConversionFailure(response.code, response.message));
+      }
+    };
+
+    const onError = () => {
+      finish(new ConversionFailure("failed", "The preview stopped unexpectedly."));
+      discardWorker();
+    };
+
+    target.addEventListener("message", onMessage);
+    target.addEventListener("error", onError);
+
+    image.arrayBuffer().then(
+      (buffer) => {
+        if (finished) return;
+        const request: ConvertRequest = { type: "previewBackground", id, image: buffer, mode, tolerance };
+        target.postMessage(request, [buffer]);
+      },
+      () => finish(new ConversionFailure("decode-failed", "The image could not be read.")),
+    );
+  });
 }

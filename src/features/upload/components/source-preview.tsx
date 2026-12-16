@@ -1,11 +1,18 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useShallow } from "zustand/react/shallow";
 
-import { PreviewCard } from "@/features/convert/components/preview-card";
+import { CHECKERBOARD, PreviewCard } from "@/features/convert/components/preview-card";
+import { getPreviewPixels } from "@/features/convert/preview-pixels";
 import { getSourceBlob } from "@/features/upload/source-blob";
 import { formatBytes, formatDimensions } from "@/lib/format";
-import type { SaveStatus, SourceImage } from "@/store/converter-store";
+import {
+  useConverterStore,
+  type BackgroundPreviewInfo,
+  type SaveStatus,
+  type SourceImage,
+} from "@/store/converter-store";
 
 const FORMAT_LABELS: Record<SourceImage["format"], string> = {
   png: "PNG",
@@ -37,9 +44,44 @@ interface SourcePreviewProps {
   saveStatus: SaveStatus;
 }
 
-/** The uploaded (re-encoded) image with its details. */
+/**
+ * The pixels that will be traced, with the background removed. Drawn at the
+ * traced size, so it shows exactly what the tracer receives.
+ */
+function BackgroundPreviewCanvas({ preview, updating }: { preview: BackgroundPreviewInfo; updating: boolean }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const pixels = getPreviewPixels(preview.id);
+    const context = canvas?.getContext("2d");
+    if (!context || !pixels) return;
+    context.putImageData(new ImageData(new Uint8ClampedArray(pixels), preview.width, preview.height), 0, 0);
+  }, [preview]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      role="img"
+      aria-label="Background removal preview"
+      width={preview.width}
+      height={preview.height}
+      className={`h-auto max-h-[60vh] w-auto max-w-full ${CHECKERBOARD} ${updating ? "opacity-60" : ""}`}
+    />
+  );
+}
+
+/** The uploaded (re-encoded) image with its details, or its background removal preview. */
 export function SourcePreview({ source, saveStatus }: SourcePreviewProps) {
   const imageRef = useRef<HTMLImageElement>(null);
+  const { removeBackground, previewStatus, preview } = useConverterStore(
+    useShallow((state) => ({
+      removeBackground: state.options.removeBackground,
+      previewStatus: state.previewStatus,
+      preview: state.backgroundPreview,
+    })),
+  );
+  const showPreview = removeBackground && preview !== null;
 
   // The object URL lives only as long as this image is shown.
   useEffect(() => {
@@ -59,6 +101,13 @@ export function SourcePreview({ source, saveStatus }: SourcePreviewProps) {
   return (
     <PreviewCard
       title="Original"
+      badge={
+        removeBackground ? (
+          <span className="text-xs text-vf-text-tertiary">
+            {previewStatus === "loading" ? "Updating preview…" : showPreview ? "Background removal preview" : null}
+          </span>
+        ) : null
+      }
       details={[
         { label: "Name", value: source.name, wide: true },
         { label: "Format", value: FORMAT_LABELS[source.format] },
@@ -73,13 +122,17 @@ export function SourcePreview({ source, saveStatus }: SourcePreviewProps) {
         ) : null
       }
     >
+      {showPreview ? (
+        <BackgroundPreviewCanvas preview={preview} updating={previewStatus === "loading"} />
+      ) : null}
+      {/* Kept mounted (hidden) under the preview so its object URL is not recreated. */}
       {/* eslint-disable-next-line @next/next/no-img-element -- blob URL, nothing for next/image to optimise */}
       <img
         ref={imageRef}
         alt={`Uploaded image ${source.name}`}
         width={source.width}
         height={source.height}
-        className="h-auto max-h-[60vh] w-auto max-w-full object-contain"
+        className={`h-auto max-h-[60vh] w-auto max-w-full object-contain ${showPreview ? "hidden" : ""}`}
       />
     </PreviewCard>
   );

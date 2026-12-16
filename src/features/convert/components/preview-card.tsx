@@ -9,6 +9,10 @@ export interface PreviewDetail {
   wide?: boolean;
 }
 
+/** Checkerboard behind images that may be transparent. */
+export const CHECKERBOARD =
+  "bg-[repeating-conic-gradient(var(--color-vf-surface-inset)_0_25%,var(--color-vf-surface)_0_50%)] bg-size-[16px_16px]";
+
 interface PreviewCardProps {
   title: string;
   /** Status shown next to the title. */
