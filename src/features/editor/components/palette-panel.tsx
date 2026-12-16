@@ -32,9 +32,9 @@ export function PalettePanel({ disabled }: { disabled: boolean }) {
   };
 
   return (
-    <section aria-labelledby="palette-heading" className="flex flex-col gap-3">
+    <section aria-label="Colours" className="flex flex-col gap-3">
       <div>
-        <h3 id="palette-heading" className="text-sm font-medium">
+        <h3 className="text-sm font-medium">
           Colours
         </h3>
         <p className="text-sm text-vf-text-secondary">
@@ -42,7 +42,7 @@ export function PalettePanel({ disabled }: { disabled: boolean }) {
         </p>
       </div>
       {palette.length === 0 ? (
-        <p className="text-sm text-vf-text-tertiary">This SVG has no plain colours to change.</p>
+        <p className="text-sm text-vf-text-secondary">This SVG has no plain colours to change.</p>
       ) : (
         <ul aria-label="Colours used" className="flex flex-wrap gap-2">
           {palette.map((entry) => (

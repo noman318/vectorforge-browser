@@ -72,6 +72,7 @@ export function ConversionOptions() {
       <div className="grid gap-5 sm:grid-cols-2">
         <Segmented
           legend="Detail"
+          hint="Higher keeps small specks and fine edges; lower drops them for a cleaner result."
           value={options.detail}
           options={LEVEL_OPTIONS}
           disabled={running}
@@ -79,6 +80,7 @@ export function ConversionOptions() {
         />
         <Segmented
           legend="Smoothness"
+          hint="Higher gives rounder, simpler curves; lower keeps sharp corners."
           value={options.smoothness}
           options={LEVEL_OPTIONS}
           disabled={running}

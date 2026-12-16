@@ -40,7 +40,7 @@ export function PreviewCard({ title, badge, details, footer, children }: Preview
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 border-t border-vf-border px-4 py-3 text-sm">
           {details.map((detail) => (
             <div key={detail.label} className={detail.wide ? "col-span-2 min-w-0" : "min-w-0"}>
-              <dt className="text-vf-text-tertiary">{detail.label}</dt>
+              <dt className="text-vf-text-secondary">{detail.label}</dt>
               <dd className={`break-all ${detail.mono ? "font-mono tabular-nums" : ""}`}>{detail.value}</dd>
             </div>
           ))}

@@ -28,7 +28,7 @@ export function ResultPreview() {
       title="SVG result"
       badge={
         result && running ? (
-          <span className="text-xs text-vf-text-tertiary">Previous result</span>
+          <span className="text-xs text-vf-text-secondary">Previous result</span>
         ) : null
       }
       details={

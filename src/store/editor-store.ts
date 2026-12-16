@@ -66,7 +66,7 @@ export interface EditorState {
   fromSavedEdits: boolean;
   /** Counts changes to `document` since loading; persistence saves when it moves. */
   revision: number;
-  /** How saving the latest edits went. */
+  /** How saving the latest edits went; `saving` from the moment of an edit until it is stored. */
   saveStatus: EditsSaveStatus;
 }
 
@@ -153,7 +153,7 @@ export const useEditorStore = create<EditorStore>()(
             if (!command) {
               // The merged change went back to where it started: drop the step.
               return merging
-                ? { document: base, undoStack: rest, openMergeKey: null, revision: state.revision + 1 }
+                ? { document: base, undoStack: rest, openMergeKey: null, revision: state.revision + 1, saveStatus: "saving" }
                 : state;
             }
             return {
@@ -162,6 +162,8 @@ export const useEditorStore = create<EditorStore>()(
               redoStack: [],
               openMergeKey: mergeKey ?? null,
               revision: state.revision + 1,
+              // Unsaved until persistence stores this revision.
+              saveStatus: "saving",
             };
           },
           false,
@@ -180,6 +182,8 @@ export const useEditorStore = create<EditorStore>()(
               redoStack: [...state.redoStack, top.command],
               openMergeKey: null,
               revision: state.revision + 1,
+              // Unsaved until persistence stores this revision.
+              saveStatus: "saving",
             };
           },
           false,
@@ -196,6 +200,8 @@ export const useEditorStore = create<EditorStore>()(
               redoStack: state.redoStack.slice(0, -1),
               openMergeKey: null,
               revision: state.revision + 1,
+              // Unsaved until persistence stores this revision.
+              saveStatus: "saving",
             };
           },
           false,

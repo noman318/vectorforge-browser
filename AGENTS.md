@@ -74,6 +74,7 @@ Do not build these unless the project owner changes this document:
 5. Use stable releases. A dependency version must be at least two weeks old. Verify the WebAssembly VTracer build (licence, size, browser support, cancellation) before adopting it.
 6. No network calls at runtime other than the app's own static assets. The Content Security Policy uses `connect-src 'self'`.
 7. Internal `next/link`s use `prefetch={false}`: Next.js 16's static export writes segment prefetch files under a different path than its client requests, so prefetching 404s on a plain static host. Navigation itself works.
+8. Label landmark sections with `aria-label`, not `aria-labelledby`: Playwright's Firefox (build 1572) crashes the page when computing names of `<section>`s labelled by a heading ID. Both give the same accessible name.
 
 ## TypeScript Rules
 
@@ -128,6 +129,7 @@ Use the VectorForge theme tokens:
 - Icon-only buttons have accessible labels and tooltips.
 - Monospace with tabular numbers for sizes and dimensions.
 - Respect `prefers-reduced-motion`.
+- Text meets WCAG AA contrast: use `vf-text-secondary` (5.7:1 on white) for small text; `vf-text-tertiary` (3.2:1) only for decorative icons. `tests/e2e/a11y.spec.ts` runs axe-core on every screen.
 - **Responsive:** fully usable on desktop, tablet and phone — this product is simple enough to work everywhere.
 
 ---
@@ -225,7 +227,7 @@ There is no backend. All persistence uses browser storage, behind small typed mo
 
 ## Storage Rules
 
-1. **IndexedDB object stores:** `conversions` (records, indexed by `createdAt`), `blobs` (originals and results, keyed by ID). Keep binary data out of records.
+1. **IndexedDB object stores:** `conversions` (records, indexed by `createdAt`), `blobs` (originals, results and edits, keyed by ID). Keep binary data out of records. Blob entries are `{ id, bytes: ArrayBuffer, type }`, not `Blob`s: WebKit cannot store Blobs in IndexedDB in private sessions. Entries written before Phase 6 (`{ id, blob }`) are still read.
 2. Every read is validated with Zod; invalid records are skipped and reported, never crash the app.
 3. Handle failures: storage blocked (private browsing), quota exceeded (`QuotaExceededError`), eviction. The app must still convert and download when storage is unavailable — it just cannot remember anything, and says so.
 4. Enforce the recent-items limit; delete the oldest records and their blobs together.

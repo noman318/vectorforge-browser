@@ -77,22 +77,37 @@ test("cancel stops tracing immediately and keeps the page responsive", async ({ 
   // While tracing: settings and uploads are locked, the main thread is free.
   await expect(page.getByRole("button", { name: "Choose another image" })).toBeDisabled();
   await expect(settings(page).getByRole("radio", { name: "Colour" })).toBeDisabled();
-  const longestFrameGap = await page.evaluate(
+  // Longest gap between animation frames and between timer ticks over one
+  // second. Measured from the first frame: headless WebKit delays the first
+  // frame callback by a few hundred ms even on an idle page.
+  const gaps = await page.evaluate(
     () =>
-      new Promise<number>((resolve) => {
-        let last = performance.now();
-        let longest = 0;
-        const end = last + 1000;
-        const frame = (now: number) => {
-          longest = Math.max(longest, now - last);
-          last = now;
-          if (now < end) requestAnimationFrame(frame);
-          else resolve(longest);
-        };
-        requestAnimationFrame(frame);
+      new Promise<{ frame: number; timer: number }>((resolve) => {
+        let frame = 0;
+        let timer = 0;
+        requestAnimationFrame((start) => {
+          const end = start + 1000;
+          let lastFrame = start;
+          let lastTick = performance.now();
+          const onFrame = (now: number) => {
+            frame = Math.max(frame, now - lastFrame);
+            lastFrame = now;
+            if (now < end) requestAnimationFrame(onFrame);
+          };
+          const onTick = () => {
+            const now = performance.now();
+            timer = Math.max(timer, now - lastTick);
+            lastTick = now;
+            if (now < end) setTimeout(onTick, 0);
+            else resolve({ frame, timer });
+          };
+          requestAnimationFrame(onFrame);
+          setTimeout(onTick, 0);
+        });
       }),
   );
-  expect(longestFrameGap).toBeLessThan(200);
+  expect(gaps.frame).toBeLessThan(200);
+  expect(gaps.timer).toBeLessThan(200);
   await expect(page.getByText("Tracing…")).toBeVisible();
 
   const clicked = Date.now();

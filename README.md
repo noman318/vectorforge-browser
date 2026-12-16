@@ -20,13 +20,13 @@ A basic image-to-SVG converter that runs entirely in the browser. Convert an ima
 | 3 | Background removal | Done |
 | 4 | Basic editing (colours, text) | Done |
 | 5 | Download and history | Done |
-| 6 | Polish and release | Not started |
+| 6 | Polish and release | In progress |
 
 Phase details and exit criteria: `AGENTS.md` §12. Status values: *Not started*, *In progress*, *Done*, *Blocked*.
 
-**Current state:** Phases 0–5 done. Download: SVG as edited and PNG at 1×/2×/4× (longest edge ≤ 4096 px), names derived from the upload. Recent conversions on `/history`: thumbnails, reopen (image, settings, result, saved edits), SVG download, delete, clear all with confirmation, keep-limit setting applied immediately, storage usage. Editing, background removal, conversion, upload and storage as in Phases 1–4. 41 Playwright tests pass on Chromium (WebKit: see Decisions). Git on `develop`; Phases 0–4 committed, Phase 5 staged. No remote.
+**Current state:** Phases 0–5 done; Phase 6 done except deployment. Accessibility pass (axe-core on every screen, contrast fixed), inline hints for every setting, keyboard shortcuts list, browser matrix: Chromium 45/45 and Firefox 45/45 on Windows, WebKit 45/46 (1 skipped by design: the pre-Phase-6 Blob-format test, which WebKit's private contexts cannot set up) in Playwright's Linux image (`npm run test:e2e:linux -- --project=webkit`). CI workflow for all three engines in `.github/workflows/ci.yml` (runs once pushed). Git on `develop`; Phases 0–5 committed, Phase 6 staged. Remote `origin` on GitHub.
 
-**Next step:** Phase 6 — polish and release: accessibility pass, inline help and shortcuts list, README, E2E on Chromium, Firefox and WebKit (WebKit on macOS/Linux), deploy the static build.
+**Next step:** Deploy the static build (`out/`) to the chosen host with the headers in `serve.json` — the last Phase 6 exit criterion. Waiting on the hosting decision (open decision 1).
 
 **Decisions made:**
 
@@ -60,6 +60,18 @@ Phase details and exit criteria: `AGENTS.md` §12. Status values: *Not started*,
   - Zod 4 probes `new Function`; Firefox logs the CSP block as an error. Fixed with `jitless` (`src/lib/validation.ts`).
   - `npm audit`: 3 moderate advisories in `css-what` (via SVGO's `css-select`) about selector parsing. The only offered fix downgrades SVGO to 3.0.3. Exposure is low: our sanitiser removes `<style>` before any CSS-selector plugin runs, and traced output has no CSS. Re-check when SVGO updates.
 - **Earlier risk note:** the `photo` preset on noisy synthetic pixels is slow: about 22 s for 1 MP and about 145 s for 4 MP on all three engines, and `maxColors` did not help on noise. Measure real photos after our own quantisation; `TRACE_LIMITS.photoMaxPixels` (2 MP) may need lowering to stay under the 120 s timeout.
+
+---
+
+## Using VectorForge Browser
+
+1. **Upload** an image (PNG, JPEG, WebP, BMP) or an SVG file: drop it on the page or choose it.
+2. **Convert** (images only): pick a mode — Colour for logos and illustrations, Black & white for line art, Photo for photographs — adjust the settings if needed, optionally switch on **Remove background** (works on plain backgrounds), then **Convert to SVG**.
+3. **Edit** the SVG: pick a colour in the palette and choose a new one to change every shape in that colour; click a shape to change only its fill; set a background colour; for SVG files with text, change the wording, colour, size and font. Undo and redo with the buttons or Ctrl/⌘+Z and Ctrl/⌘+Shift+Z; Esc deselects.
+4. **Download** the SVG, or a PNG at 1×, 2× or 4×.
+5. **Recent** lists what you worked on (kept only in this browser): open an item again with its edits, download its SVG, delete it, or clear everything.
+
+Nothing is uploaded anywhere: all processing happens in your browser.
 
 ---
 
@@ -104,7 +116,7 @@ Latest two versions of Chrome, Edge, Firefox and Safari, desktop and mobile. Req
 
 ```bash
 npm install
-npx playwright install chromium   # once, for E2E tests
+npx playwright install chromium firefox   # once, for E2E tests
 npm run dev                       # development server on http://localhost:3000
 npm run build                     # static export into out/
 npm run serve                     # serve out/ on http://localhost:4173 with the reference headers
@@ -119,11 +131,22 @@ npm run serve                     # serve out/ on http://localhost:4173 with the
 | `npm run serve` | Serve `out/` with a plain static server and the headers in `serve.json` |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript check |
-| `npm run test:e2e` | Builds, serves `out/` and runs the Playwright tests |
+| `npm run test:e2e` | Builds, serves `out/` and runs the Playwright tests (Chromium, Firefox, WebKit; add `--project=chromium` for one) |
+| `npm run test:e2e:linux` | Runs the tests in Playwright's Linux Docker image — needed for WebKit, whose Windows build lacks `OffscreenCanvas` in workers. Example: `npm run test:e2e:linux -- --project=webkit` |
 
 ### Security headers
 
 A static export cannot send headers itself. The CSP is embedded as a `<meta>` tag in production builds, and the static host should also send the headers listed in `serve.json` (adds `frame-ancestors`, `X-Frame-Options`, `nosniff` and others). The policy and the reasons for each exception are in `src/lib/config/security.ts`; keep that file and `serve.json` in sync.
+
+### Deploying
+
+`npm run build` writes a complete static site to `out/`. Upload that folder to any static host (for example GitHub Pages, Netlify, Cloudflare Pages, S3 + CloudFront, or nginx) and:
+
+- serve `.wasm` files as `application/wasm`;
+- send the headers in `serve.json` (Content-Security-Policy, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`); the CSP is also embedded as a `<meta>` tag, but `frame-ancestors` only works as a header;
+- serve `/history` from `history.html` (clean URLs) and unknown paths with `404.html`.
+
+No server code, environment variables or secrets are involved.
 
 ---
 
@@ -211,6 +234,22 @@ A static export cannot send headers itself. The CSP is embedded as a `<meta>` ta
 - [x] Fixed: Next.js 16 static export prefetch files 404 on a plain static host (path mismatch); internal links no longer prefetch.
 - [x] E2E: SVG and PNG downloads match the edited canvas pixel for pixel (< 1 % differing pixels), PNG size and cap, file names; reopen with result and edits (raster and SVG file); download from the list; delete; clear all leaves no record or blob; lowering the limit deletes the oldest now.
 
+
+---
+
+## Phase 6 checklist
+
+- [x] Accessibility pass: axe-core (WCAG 2.1 A/AA) on the empty converter, a converted result with editor and downloads, an SVG with text, and the recent page — no violations. Fixed: small text used the tertiary colour (3.2:1); now 5.7:1.
+- [x] Inline help: hints for every setting (Detail and Smoothness added); keyboard shortcuts list in the Edit panel.
+- [x] Responsive layout checked at 1280 px and 390 px on every screen: no horizontal scroll.
+- [x] Fixed: "Edits saved" could show while a newer edit was still waiting to be saved; any edit now shows "Saving edits…" until it is stored (found by Firefox).
+- [x] Fixed: WebKit (Safari private browsing, Playwright's contexts) cannot store `Blob`s in IndexedDB, so nothing was saved there. Blob entries are now `{ id, bytes, type }`; older `{ id, blob }` entries are still read (tested).
+- [x] Fixed test: the responsiveness check counted headless WebKit's delayed first animation frame; it now measures from the first frame and also checks timer delays.
+- [x] Worked around: Playwright's Firefox crashes on `<section aria-labelledby>`; sections use `aria-label` (`AGENTS.md` §2).
+- [x] E2E on Chromium 45/45 and Firefox 45/45 (Windows); WebKit 45/46 (1 skipped by design: the pre-Phase-6 Blob-format test, which WebKit's private contexts cannot set up) (Linux image). CI workflow for all three.
+- [x] README: usage, scripts, deployment.
+- [ ] Static build deployed — waiting on the hosting decision.
+
 ---
 
 ## Project layout (target)
@@ -261,6 +300,13 @@ Copy only what the basic scope needs; the editor here is much smaller (no shape 
 ## Session log
 
 Newest first. One entry per working session: date, what was done, what is next, anything blocked.
+
+### 2026-12-16 (Phase 6)
+
+- Accessibility pass with axe-core (`@axe-core/playwright` 4.14.1, dev only), contrast fix, hints, shortcuts list; Firefox and WebKit added to the Playwright projects; Linux runner script and CI workflow; README usage and deployment.
+- Firefox found a real save-status race (fixed) and a Playwright-Firefox crash on `aria-labelledby` sections (worked around). WebKit found that Blobs cannot be stored in IndexedDB in private sessions (fixed by storing bytes).
+- WebKit: 45/46 (1 skipped by design: the pre-Phase-6 Blob-format test, which WebKit's private contexts cannot set up).
+- **Blocked:** deployment needs a hosting decision.
 
 ### 2026-12-16 (Phase 5)
 

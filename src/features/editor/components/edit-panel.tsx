@@ -65,8 +65,8 @@ function SelectionPanel({ disabled }: { disabled: boolean }) {
   );
 
   return (
-    <section aria-labelledby="selection-heading" className="flex flex-col gap-3">
-      <h3 id="selection-heading" className="text-sm font-medium">
+    <section aria-label="Selected shape" className="flex flex-col gap-3">
+      <h3 className="text-sm font-medium">
         Selected shape
       </h3>
       {selected ? (
@@ -144,6 +144,40 @@ function BackgroundPanel({ disabled }: { disabled: boolean }) {
   );
 }
 
+const SHORTCUTS = [
+  { keys: ["Ctrl/⌘", "Z"], action: "Undo" },
+  { keys: ["Ctrl/⌘", "Shift", "Z"], action: "Redo" },
+  { keys: ["Esc"], action: "Deselect the selected shape" },
+] as const;
+
+/** The keyboard shortcuts list (AGENTS.md §4.8). */
+function ShortcutsList() {
+  return (
+    <details className="text-sm">
+      <summary className="w-fit cursor-pointer rounded-vf-sm text-vf-text-secondary hover:text-vf-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vf-accent">
+        Keyboard shortcuts
+      </summary>
+      <dl className="mt-2 grid w-fit grid-cols-[auto_auto] gap-x-4 gap-y-1.5">
+        {SHORTCUTS.map((shortcut) => (
+          <div key={shortcut.action} className="contents">
+            <dt className="flex gap-1">
+              {shortcut.keys.map((key) => (
+                <kbd
+                  key={key}
+                  className="rounded-vf-sm border border-vf-border-strong bg-vf-surface-muted px-1.5 font-mono text-xs"
+                >
+                  {key}
+                </kbd>
+              ))}
+            </dt>
+            <dd className="text-vf-text-secondary">{shortcut.action}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
+
 interface EditPanelProps {
   /** The document is a traced result (no text), not an opened SVG file. */
   traced: boolean;
@@ -173,6 +207,7 @@ export function EditPanel({ traced, disabled }: EditPanelProps) {
           {disabled ? "Editing is paused while converting." : save.text}
         </p>
       </div>
+      <ShortcutsList />
       <div className="grid gap-6 md:grid-cols-2">
         <PalettePanel disabled={disabled} />
         <div className="flex flex-col gap-6">

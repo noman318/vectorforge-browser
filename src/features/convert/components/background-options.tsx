@@ -82,7 +82,7 @@ export function BackgroundOptions({ disabled }: BackgroundOptionsProps) {
             {status === "failed" ? (
               <span className="text-vf-danger">{error}</span>
             ) : preview ? (
-              <span className={status === "loading" ? "text-vf-text-tertiary" : ""}>
+              <span className={status === "loading" ? "text-vf-text-secondary" : ""}>
                 <PreviewSummary preview={preview} />
               </span>
             ) : (

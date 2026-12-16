@@ -51,7 +51,8 @@ export async function saveUpload(upload: NewUpload, keepLatest: number): Promise
     status: "uploaded",
     original: { ...upload.image, blobId, bytes: upload.blob.size },
   };
-  const blobEntry: BlobEntry = { id: blobId, blob: upload.blob };
+  // Read the bytes first: awaiting anything else inside a transaction commits it early.
+  const blobEntry = await toEntry(blobId, upload.blob);
 
   await withTransaction([STORE_CONVERSIONS, STORE_BLOBS], "readwrite", async (tx) => {
     const conversions = tx.objectStore(STORE_CONVERSIONS);
@@ -151,7 +152,13 @@ export function readStoredBlob(blobId: string): Promise<Blob> {
 async function readBlob(blobs: IDBObjectStore, blobId: string): Promise<Blob> {
   const parsed = blobEntrySchema.safeParse(await requestResult(blobs.get(blobId)));
   if (!parsed.success) throw new StorageError("failed", "A saved file could not be read.");
-  return parsed.data.blob;
+  const entry = parsed.data;
+  return "bytes" in entry ? new Blob([entry.bytes], { type: entry.type }) : entry.blob;
+}
+
+/** The `blobs` store entry for `blob` (see `blobEntrySchema`). */
+async function toEntry(id: string, blob: Blob): Promise<BlobEntry> {
+  return { id, bytes: await blob.arrayBuffer(), type: blob.type };
 }
 
 export interface ConversionList {
@@ -201,14 +208,14 @@ export function markConverting(id: string, settings: ConversionOptions): Promise
  * replacing any earlier result blob — all in one transaction. Edits of the
  * earlier result are deleted with it: they belong to that result.
  */
-export function saveResult(
+export async function saveResult(
   id: string,
   svg: string,
   meta: Omit<StoredResult, "blobId" | "bytes">,
 ): Promise<void> {
   const blob = new Blob([svg], { type: "image/svg+xml" });
-  const blobEntry: BlobEntry = { id: crypto.randomUUID(), blob };
-  return withTransaction([STORE_CONVERSIONS, STORE_BLOBS], "readwrite", async (tx) => {
+  const blobEntry = await toEntry(crypto.randomUUID(), blob);
+  await withTransaction([STORE_CONVERSIONS, STORE_BLOBS], "readwrite", async (tx) => {
     const conversions = tx.objectStore(STORE_CONVERSIONS);
     const blobs = tx.objectStore(STORE_BLOBS);
     const record = await readRecord(conversions, id);
@@ -225,7 +232,7 @@ export function saveResult(
     delete updated.edited;
     await requestResult(conversions.put(updated));
     return null;
-  }).then(() => undefined);
+  });
 }
 
 /**
@@ -233,9 +240,9 @@ export function saveResult(
  * transaction. `svg` is serialised from the editor model, which was built
  * from sanitised markup and only takes validated values.
  */
-export function saveEdits(id: string, svg: string): Promise<StoredEdits> {
+export async function saveEdits(id: string, svg: string): Promise<StoredEdits> {
   const blob = new Blob([svg], { type: "image/svg+xml" });
-  const blobEntry: BlobEntry = { id: crypto.randomUUID(), blob };
+  const blobEntry = await toEntry(crypto.randomUUID(), blob);
   const edited: StoredEdits = { blobId: blobEntry.id, bytes: blob.size, savedAt: Date.now() };
   return withTransaction([STORE_CONVERSIONS, STORE_BLOBS], "readwrite", async (tx) => {
     const conversions = tx.objectStore(STORE_CONVERSIONS);

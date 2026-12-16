@@ -45,11 +45,12 @@ export function readStorage(page: Page, marker = ""): Promise<StoredContents> {
         request.onerror = () => reject(request.error);
       });
     const records = (await getAll("conversions")) as StoredContents["records"];
-    const blobEntries = (await getAll("blobs")) as { id: string; blob: Blob }[];
+    const blobEntries = (await getAll("blobs")) as { id: string; bytes: ArrayBuffer; type: string }[];
     db.close();
 
     const blobs = await Promise.all(
-      blobEntries.map(async ({ id, blob }) => {
+      blobEntries.map(async ({ id, bytes: buffer, type }) => {
+        const blob = new Blob([buffer], { type });
         const bytes = new Uint8Array(await blob.arrayBuffer());
         let text = "";
         for (const byte of bytes) text += String.fromCharCode(byte);
@@ -65,6 +66,31 @@ export function readStorage(page: Page, marker = ""): Promise<StoredContents> {
     );
     return { records, blobs };
   }, marker);
+}
+
+/**
+ * Writes a record and an SVG blob in the format used before Phase 6
+ * (`{ id, blob: Blob }`), as older versions of the app left them.
+ */
+export function putLegacySvgRecord(page: Page, record: unknown, blobId: string, svg: string): Promise<void> {
+  return page.evaluate(
+    async ({ record, blobId, svg }) => {
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open("vectorforge-browser");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(["conversions", "blobs"], "readwrite");
+        tx.objectStore("blobs").put({ id: blobId, blob: new Blob([svg], { type: "image/svg+xml" }) });
+        tx.objectStore("conversions").put(record);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    },
+    { record, blobId, svg },
+  );
 }
 
 /** Writes a raw (possibly invalid) record into the conversions store. */

@@ -121,7 +121,7 @@ export function SourcePreview({ source, saveStatus }: SourcePreviewProps) {
       title="Original"
       badge={
         removeBackground ? (
-          <span className="text-xs text-vf-text-tertiary">
+          <span className="text-xs text-vf-text-secondary">
             {previewStatus === "loading" ? "Updating preview…" : showPreview ? "Background removal preview" : null}
           </span>
         ) : null

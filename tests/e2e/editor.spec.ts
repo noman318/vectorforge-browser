@@ -176,8 +176,9 @@ test("one shape's fill and the background colour can be changed", async ({ page 
 test("text in an opened SVG can be edited, undone and redone, and survives reload", async ({ page }) => {
   await uploadAndSave(page, svgFile("card.svg", TEXT_SVG));
   await expect(page.getByRole("region", { name: "Conversion settings" })).toHaveCount(0);
-  await expect(page.locator("dl")).toContainText("SVG");
-  await expect(page.locator("dl")).toContainText("300 × 120 px");
+  const originalCard = page.getByRole("region", { name: "Original" });
+  await expect(originalCard).toContainText("SVG");
+  await expect(originalCard).toContainText("300 × 120 px");
   const canvas = svgCanvas(page);
   await expect(canvas).toBeVisible();
   const original = await drawing(canvas);

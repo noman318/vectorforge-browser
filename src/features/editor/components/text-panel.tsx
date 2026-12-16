@@ -122,8 +122,8 @@ export function TextPanel({ traced, disabled }: { traced: boolean; disabled: boo
     : [];
 
   return (
-    <section aria-labelledby="text-heading" className="flex flex-col gap-3">
-      <h3 id="text-heading" className="text-sm font-medium">
+    <section aria-label="Text" className="flex flex-col gap-3">
+      <h3 className="text-sm font-medium">
         Text
       </h3>
       {entries.length === 0 ? (

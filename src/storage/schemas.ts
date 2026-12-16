@@ -110,12 +110,23 @@ export const conversionRecordSchema = z.object({
 });
 export type ConversionRecord = z.infer<typeof conversionRecordSchema>;
 
-/** Entry in the `blobs` store. */
-export const blobEntrySchema = z.object({
+/**
+ * Entry in the `blobs` store: the bytes and their MIME type. Bytes, not
+ * `Blob`s: WebKit cannot store Blobs in IndexedDB in private (ephemeral)
+ * sessions, while ArrayBuffers work everywhere.
+ */
+const bytesEntrySchema = z.object({
   id: z.string().min(1),
-  blob: z.instanceof(Blob),
+  bytes: z.instanceof(ArrayBuffer),
+  type: z.string().max(100),
 });
-export type BlobEntry = z.infer<typeof blobEntrySchema>;
+export type BlobEntry = z.infer<typeof bytesEntrySchema>;
+
+/** Entries as read back: the current shape, or a `Blob` as written before Phase 6. */
+export const blobEntrySchema = z.union([
+  bytesEntrySchema,
+  z.object({ id: z.string().min(1), blob: z.instanceof(Blob) }),
+]);
 
 /**
  * Loose view of a record used only to find its blobs when deleting, so

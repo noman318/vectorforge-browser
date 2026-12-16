@@ -54,7 +54,7 @@ export function ColorField({ label, value, disabled = false, onChange, onCommit 
       <label htmlFor={id} className="text-sm">
         {label}
       </label>
-      <span className="font-mono text-xs text-vf-text-tertiary tabular-nums">{value}</span>
+      <span className="font-mono text-xs text-vf-text-secondary tabular-nums">{value}</span>
     </div>
   );
 }

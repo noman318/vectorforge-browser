@@ -13,6 +13,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
+    "test:e2e:linux": "node scripts/e2e-linux.mjs",
     "vtracer:sync": "node scripts/sync-vtracer.mjs"
   },
   "dependencies": {
@@ -27,6 +28,7 @@
     "zustand": "5.1.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.65.2",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "24.19.4",

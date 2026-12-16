@@ -17,8 +17,14 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     trace: "on-first-retry",
   },
-  // Firefox and WebKit are added in Phase 6 (AGENTS.md §12).
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // All three engines must pass (AGENTS.md §12). Playwright's WebKit build for
+  // Windows has no OffscreenCanvas in workers, so run WebKit on Linux or macOS
+  // (`npm run test:e2e:linux` runs the suite in Playwright's Linux image).
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+  ],
   webServer: {
     command: "npm run build && npm run serve",
     url: `http://localhost:${PORT}`,

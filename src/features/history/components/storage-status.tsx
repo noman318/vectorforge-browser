@@ -29,7 +29,7 @@ export function StorageStatus() {
   }, [refresh]);
 
   if (storage === "checking") {
-    return <p className="text-sm text-vf-text-tertiary">Checking browser storage…</p>;
+    return <p className="text-sm text-vf-text-secondary">Checking browser storage…</p>;
   }
 
   if (storage === "unavailable") {

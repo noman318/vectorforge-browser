@@ -79,7 +79,7 @@ export function DownloadPanel({ name, disabled }: DownloadPanelProps) {
             <Download aria-hidden className="size-4" />
             Download SVG
           </button>
-          <span className="font-mono text-xs text-vf-text-tertiary">{svgFileName(name)}</span>
+          <span className="font-mono text-xs text-vf-text-secondary">{svgFileName(name)}</span>
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-40">
@@ -106,7 +106,7 @@ export function DownloadPanel({ name, disabled }: DownloadPanelProps) {
               )}
               Download PNG
             </button>
-            <span className="font-mono text-xs text-vf-text-tertiary tabular-nums">
+            <span className="font-mono text-xs text-vf-text-secondary tabular-nums">
               {formatDimensions(size.width, size.height)}
               {size.capped ? ` (limited to ${EXPORT_LIMITS.maxPngEdgePx.toLocaleString("en-US")} px)` : ""}
             </span>

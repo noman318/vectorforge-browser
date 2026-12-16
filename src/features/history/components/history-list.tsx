@@ -113,7 +113,7 @@ function HistoryItem({ record, converting }: { record: ConversionRecord; convert
             {describe(record)} · {STATUS_LABELS[record.status]}
             {record.edited ? " · Edited" : ""}
           </p>
-          <p className="font-mono text-xs text-vf-text-tertiary tabular-nums">
+          <p className="font-mono text-xs text-vf-text-secondary tabular-nums">
             {created} · {formatDimensions(record.original.width, record.original.height)} ·{" "}
             {formatBytes(record.original.bytes + (record.result?.bytes ?? 0) + (record.edited?.bytes ?? 0))}
           </p>

@@ -30,7 +30,7 @@ function RunningStatus({ label, startedAt }: { label: string; startedAt: number 
     <span className="flex items-center gap-2">
       <LoaderCircle aria-hidden className="size-4 animate-spin text-vf-accent motion-reduce:animate-none" />
       <span>{label}</span>
-      <span className="font-mono text-vf-text-tertiary tabular-nums">{seconds} s</span>
+      <span className="font-mono text-vf-text-secondary tabular-nums">{seconds} s</span>
     </span>
   );
 }

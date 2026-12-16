@@ -8,6 +8,8 @@ interface SegmentedProps<T extends string> {
   options: readonly { value: T; label: string }[];
   onChange: (value: T) => void;
   disabled?: boolean;
+  /** Short help shown under the control (AGENTS.md §4.8). */
+  hint?: string;
 }
 
 /** A row of radio buttons styled as a segmented control. */
@@ -17,10 +19,16 @@ export function Segmented<T extends string>({
   options,
   onChange,
   disabled = false,
+  hint,
 }: SegmentedProps<T>) {
   const name = useId();
+  const hintId = useId();
   return (
-    <fieldset disabled={disabled} className="flex min-w-0 flex-col gap-1.5">
+    <fieldset
+      disabled={disabled}
+      aria-describedby={hint ? hintId : undefined}
+      className="flex min-w-0 flex-col gap-1.5"
+    >
       <legend className="mb-1.5 text-sm font-medium">{legend}</legend>
       <div className="inline-flex w-full rounded-vf-md border border-vf-border-strong bg-vf-surface-muted p-0.5">
         {options.map((option) => (
@@ -42,6 +50,11 @@ export function Segmented<T extends string>({
           </label>
         ))}
       </div>
+      {hint ? (
+        <p id={hintId} className="text-sm text-vf-text-secondary">
+          {hint}
+        </p>
+      ) : null}
     </fieldset>
   );
 }

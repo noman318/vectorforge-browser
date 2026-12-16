@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { readStorage, uploadAndSave, waitForStorageCheck } from "./fixtures/app";
+import { putLegacySvgRecord, readStorage, uploadAndSave, waitForStorageCheck } from "./fixtures/app";
 import { makeLogoPng, pngFile } from "./fixtures/images";
 
 const editPanel = (page: Page) => page.getByRole("region", { name: "Edit SVG" });
@@ -136,4 +136,35 @@ test("lowering the recent-items limit deletes the oldest items now", async ({ pa
   expect(await page.evaluate(() => localStorage.getItem("vectorforge-browser:preferences"))).toContain(
     '"recentItemsLimit":3',
   );
+});
+
+test("items saved by earlier versions (Blob entries) still open", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "WebKit cannot store Blobs in IndexedDB in Playwright's private contexts");
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"><text x="5" y="30">Legacy</text></svg>';
+  const now = Date.now();
+  await putLegacySvgRecord(
+    page,
+    {
+      id: "legacy",
+      name: "legacy.svg",
+      createdAt: now,
+      updatedAt: now,
+      status: "uploaded",
+      original: {
+        blobId: "legacy-blob",
+        format: "svg",
+        mimeType: "image/svg+xml",
+        width: 100,
+        height: 50,
+        bytes: svg.length,
+        originalBytes: svg.length,
+      },
+    },
+    "legacy-blob",
+    svg,
+  );
+  await nav(page, "Recent").click();
+  await savedItems(page).getByRole("button", { name: "Open legacy.svg" }).click();
+  await expect(page.getByRole("img", { name: "Edited SVG" }).locator("text")).toHaveText("Legacy");
 });
