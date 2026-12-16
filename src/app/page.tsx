@@ -1,3 +1,6 @@
+import { StorageStatus } from "@/features/history/components/storage-status";
+import { UploadPanel } from "@/features/upload/components/upload-panel";
+
 export default function ConverterPage() {
   return (
     <div className="flex min-h-dvh flex-col">
@@ -6,11 +9,15 @@ export default function ConverterPage() {
           <h1 className="text-base font-semibold tracking-tight">VectorForge Browser</h1>
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-10">
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-8">
         <p className="max-w-prose text-vf-text-secondary">
           Convert an image to SVG, remove its background, change colours and text, then download it.
           Everything runs in your browser; files never leave your device.
         </p>
+        <UploadPanel />
+        <footer className="mt-auto border-t border-vf-border pt-4">
+          <StorageStatus />
+        </footer>
       </main>
     </div>
   );

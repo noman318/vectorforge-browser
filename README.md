@@ -15,7 +15,7 @@ A basic image-to-SVG converter that runs entirely in the browser. Convert an ima
 | Phase | Name | Status |
 | ----- | ---- | ------ |
 | 0 | Foundation | Done |
-| 1 | Upload and storage | Not started |
+| 1 | Upload and storage | Done |
 | 2 | Conversion | Not started |
 | 3 | Background removal | Not started |
 | 4 | Basic editing (colours, text) | Not started |
@@ -24,9 +24,9 @@ A basic image-to-SVG converter that runs entirely in the browser. Convert an ima
 
 Phase details and exit criteria: `AGENTS.md` §12. Status values: *Not started*, *In progress*, *Done*, *Blocked*.
 
-**Current state:** Phase 0 done. Next.js 16.4.6 static export with the Tailwind theme, the reference Zustand store (`src/store/preferences-store.ts`), central limits, the CSP and Playwright smoke tests against the served static build. Git repository on branch `develop` (no commits yet; `master` is created by the first reviewed phase). No remote.
+**Current state:** Phases 0 and 1 done. Uploads (PNG, JPEG, WebP, BMP) are checked by signature and header dimensions, decoded and re-encoded in an import worker, shown with their details, and saved to IndexedDB (`src/storage/`, Zod-validated reads, recent-items limit, quota and blocked-storage handling, persistent-storage request). Storage status line on the converter screen. 18 Playwright tests pass on Chromium. Git on `develop` (one commit: Phase 0); Phase 1 is staged, not committed. No remote.
 
-**Next step:** Phase 1 — upload and storage (`AGENTS.md` §12).
+**Next step:** Phase 2 — conversion. First resolve open decision 1 (verify the VTracer WebAssembly build).
 
 **Decisions made:**
 
@@ -121,6 +121,22 @@ A static export cannot send headers itself. The CSP is embedded as a `<meta>` ta
 
 ---
 
+## Phase 1 checklist
+
+- [x] Drop zone and file picker; one image at a time.
+- [x] Format detection from signature bytes (`src/lib/processing/file-signature.ts`); name and MIME type ignored.
+- [x] Size and dimension limits checked from the header before decoding (`image-header.ts`).
+- [x] Decode and re-encode in a Web Worker (`src/workers/import.worker.ts`); metadata and appended data dropped. JPEG stays JPEG (q 0.92), other formats become PNG. BMP uses the browser's decoder (no custom decoder needed so far; recheck on WebKit in Phase 6).
+- [x] Clear errors: unsupported, SVG not yet available, empty, over 25 MB, over 10,000 px, corrupt, too large for the browser, timeout.
+- [x] IndexedDB wrapper with versioned migrations (`src/storage/db.ts`), Zod schemas, `conversions` + `blobs` stores, record and blob written in one transaction.
+- [x] Invalid records skipped and reported; recent-items limit deletes oldest records with their blobs.
+- [x] Blocked storage and `QuotaExceededError` handled; the app keeps working and says what was not saved.
+- [x] Storage estimate shown; persistent storage requested after the first saved item.
+- [x] Stores: `useConverterStore`, `useHistoryStore` (§9 comments).
+- [x] E2E: upload formats and rejections, re-encoding, reload, limit, invalid records, blocked storage, full quota.
+
+---
+
 ## Project layout (target)
 
 ```text
@@ -169,6 +185,14 @@ Copy only what the basic scope needs; the editor here is much smaller (no shape 
 ## Session log
 
 Newest first. One entry per working session: date, what was done, what is next, anything blocked.
+
+### 2026-12-16
+
+- Phase 1 done: upload (signature detection, header dimension checks, re-encoding in `src/workers/import.worker.ts`), IndexedDB storage (`src/storage/`), `useConverterStore` and `useHistoryStore`, upload panel and storage status line.
+- Decisions: uploads run in their own import worker, separate from the future convert worker (`AGENTS.md` §6, §8 updated). SVG uploads are declined with a message until the sanitiser lands in Phase 2. Persistent storage is requested after the first saved upload.
+- Turbopack only compiles workers written as the literal `new Worker(new URL(...), { type: "module" })` expression. It also copies the worker's `.ts` source into `out/_next/static/media/`; the file is unused and harmless.
+- Verified: typecheck and lint clean; 18 Playwright tests pass on Chromium against the static build (Firefox and WebKit come in Phase 6).
+- **Next:** Phase 2 — verify `@visioncortex/vtracer` (open decision 1), then the convert worker.
 
 ### 2026-12-15
 

@@ -140,7 +140,7 @@ Use the VectorForge theme tokens:
 - Limits (central config, `src/lib/config/limits.ts`): 25 MB, 10,000 × 10,000 px. Lower the tracing budget automatically on low-memory devices (`navigator.deviceMemory`).
 - Re-encode the decoded pixels (canvas) before storing — drops metadata and any appended payloads.
 - Clear error messages for unsupported, corrupt, oversized or too-large images.
-- SVG files may also be opened for editing (colours and text) — sanitised on import, never traced.
+- SVG files may also be opened for editing (colours and text) — sanitised on import, never traced. Until the sanitiser exists (Phase 2), SVG uploads are detected and declined with an honest message.
 
 ## 4.2 Conversion
 
@@ -236,6 +236,7 @@ There is no backend. All persistence uses browser storage, behind small typed mo
 
 - **No BullMQ, Redis or any server queue.** Conversion runs entirely in the browser.
 - One conversion runs at a time in a **dedicated Web Worker** (`src/workers/convert.worker.ts`). Starting a new conversion while one runs asks the user to cancel the current one first.
+- Uploads are validated, decoded and re-encoded in a separate small **import worker** (`src/workers/import.worker.ts`, timeout `JOB_LIMITS.importTimeoutMs`), so cancelling a conversion never kills an upload. Create workers with the literal `new Worker(new URL("…", import.meta.url), { type: "module" })` form; other shapes are not bundled.
 - The main thread talks to the worker with typed messages:
 
 ```ts
@@ -307,7 +308,8 @@ vectorforge-browser/
 │   │   ├── history/
 │   │   └── download/
 │   ├── workers/
-│   │   └── convert.worker.ts # entry point only; logic lives in src/lib/processing
+│   │   ├── convert.worker.ts # entry point only; logic lives in src/lib/processing
+│   │   └── import.worker.ts  # upload validation and re-encoding (entry point only)
 │   ├── lib/
 │   │   ├── config/           # limits, presets
 │   │   ├── processing/       # decode, background removal, quantise, threshold, trace, optimise

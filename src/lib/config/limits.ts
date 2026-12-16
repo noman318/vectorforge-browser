@@ -32,6 +32,8 @@ export const TRACE_LIMITS = {
 export const JOB_LIMITS = {
   /** The worker is terminated after this long. */
   timeoutMs: 120_000,
+  /** The import worker (validate, decode, re-encode an upload) is terminated after this long. */
+  importTimeoutMs: 60_000,
 } as const;
 
 /** Inclusive ranges for conversion options (§4.2, §4.3). */
