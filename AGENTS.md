@@ -209,8 +209,14 @@ Status is honest: *Preparing → Tracing → Optimizing → Done*, with an indet
 
 ## 4.8 Basic Help
 
-- Short inline hints next to controls; no multi-step tours in version 1.
+- Short inline hints next to controls.
 - A small keyboard shortcuts list: Ctrl/⌘+Z undo, Ctrl/⌘+Shift+Z redo, Esc deselects.
+- **Guided tour** (added by the project owner, 2026-12-16; Phase 7): a short first-visit tour of four steps — *Upload*, *Settings and Convert*, *Edit*, *Download and Recent*. Rules:
+  - No library: built on the native `<dialog>` element (focus handling, Esc, screen-reader semantics come with it) and Tailwind.
+  - Shown once on the first visit; **Skip** or Esc ends it; a **Tour** link in the header replays it. "Seen" is a preference (`usePreferencesStore`, localStorage).
+  - Each step points at the real section (scrolled into view, highlighted with an outline) and says in one or two sentences what it does. Steps whose section is not on screen yet (e.g. Edit before a conversion) describe it instead of pointing at it.
+  - Fully keyboard operable (Next, Back, Skip; focus returns to where it was), respects `prefers-reduced-motion`, fits a 390 px phone screen, meets the same axe checks as the rest of the app.
+  - Never blocks the app: no uploads or edits happen inside the tour, and it never shows again once skipped or finished.
 
 ---
 
@@ -402,6 +408,7 @@ Feature-specific stores live in `src/features/<feature>/store/`.
 | 4 | Basic editing | SVG model, palette recolour, single-shape fill, background colour, text editing (content, colour, size, font), undo/redo | Recolour and text edits apply, undo and redo deterministically, and survive reload |
 | 5 | Download and history | SVG and PNG download; recent conversions list, reopen, delete, clear all, storage usage | Downloads match the canvas; history limit enforced; clear all removes every record and blob |
 | 6 | Polish and release | Responsive layout, accessibility pass, inline help, shortcuts list, README, E2E suite | All E2E tests pass on Chromium, Firefox and WebKit; static build deployed |
+| 7 | Guided tour | First-visit tour (§4.8): four steps on native `<dialog>`, skip/replay, "seen" preference, keyboard and screen-reader support, mobile layout, E2E | Tour shows once on first visit, can be skipped and replayed, is fully keyboard operable, passes axe on all three engines, and never shows again after skip or finish |
 
 Rules for every phase:
 

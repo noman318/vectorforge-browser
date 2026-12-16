@@ -4,6 +4,7 @@ A basic image-to-SVG converter that runs entirely in the browser. Convert an ima
 
 - **Specification:** [`AGENTS.md`](./AGENTS.md) — the authoritative product spec, architecture and coding rules. Read it before making changes.
 - **Claude Code notes:** [`CLAUDE.md`](./CLAUDE.md) — imports `AGENTS.md` plus working agreements.
+- **Guide (PDF):** [`docs/VectorForge-Browser-Guide.pdf`](./docs/VectorForge-Browser-Guide.pdf) — how the app works, a screenshot walkthrough, and the technical decisions with their reasons. Regenerate with `npm run docs:guide` (screenshots in `docs/guide/screenshots/`).
 - **This file:** requirements, how to run the project, and **where work was left off**. Keep the [Status](#status) and [Session log](#session-log) sections up to date at the end of every working session.
 
 ---
@@ -21,6 +22,7 @@ A basic image-to-SVG converter that runs entirely in the browser. Convert an ima
 | 4 | Basic editing (colours, text) | Done |
 | 5 | Download and history | Done |
 | 6 | Polish and release | In progress |
+| 7 | Guided tour | Not started (planned) |
 
 Phase details and exit criteria: `AGENTS.md` §12. Status values: *Not started*, *In progress*, *Done*, *Blocked*.
 
@@ -132,6 +134,7 @@ npm run serve                     # serve out/ on http://localhost:4173 with the
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript check |
 | `npm run test:e2e` | Builds, serves `out/` and runs the Playwright tests (Chromium, Firefox, WebKit; add `--project=chromium` for one) |
+| `npm run docs:guide` | Builds the app, captures walkthrough screenshots and renders `docs/VectorForge-Browser-Guide.pdf` |
 | `npm run test:e2e:linux` | Runs the tests in Playwright's Linux Docker image — needed for WebKit, whose Windows build lacks `OffscreenCanvas` in workers. Example: `npm run test:e2e:linux -- --project=webkit` |
 
 ### Security headers
@@ -250,6 +253,33 @@ No server code, environment variables or secrets are involved.
 - [x] README: usage, scripts, deployment.
 - [ ] Static build deployed — waiting on the hosting decision.
 
+
+---
+
+## Phase 7 plan — guided tour
+
+Approved by the project owner on 2026-12-16 (`AGENTS.md` §4.8, §12). Not started.
+
+**Why no library:** driver.js or Shepherd would work under the CSP, but four steps do not justify a dependency, and the native `<dialog>` already gives focus handling, Esc and screen-reader semantics.
+
+**Steps**
+
+1. *Upload* — points at the drop zone: images to trace, or SVG files to edit; nothing leaves the device.
+2. *Settings and Convert* — modes, Remove background, Convert (described if no image is loaded yet).
+3. *Edit* — palette recolour, clicking a shape, text editing, undo/redo shortcuts.
+4. *Download and Recent* — SVG/PNG downloads, and the Recent page that keeps work in this browser.
+
+**Work items**
+
+- [ ] `preferences-store`: `tourSeen` (boolean, persisted, validated with Zod; old stored preferences default to `false`).
+- [ ] `src/features/tour/`: step definitions, `TourDialog` (native `<dialog>`, `showModal()`, labelled by the step title, step counter "2 of 4"), target highlight (outline + `scrollIntoView`, no motion when reduced motion is preferred), focus restore on close.
+- [ ] Start on first visit after hydration (never during an upload or conversion); **Tour** link in the header to replay.
+- [ ] Mobile: dialog docks to the bottom on narrow screens, never covers the highlighted target entirely.
+- [ ] E2E (Chromium, Firefox, WebKit): first visit shows step 1; Next/Back/Skip by keyboard; Esc closes and it does not return after reload; replay from the header; axe passes with the dialog open; 390 px layout.
+- [ ] Docs: README usage section, session log.
+
+**Exit criteria:** see `AGENTS.md` §12, Phase 7.
+
 ---
 
 ## Project layout (target)
@@ -307,6 +337,7 @@ Newest first. One entry per working session: date, what was done, what is next, 
 - Firefox found a real save-status race (fixed) and a Playwright-Firefox crash on `aria-labelledby` sections (worked around). WebKit found that Blobs cannot be stored in IndexedDB in private sessions (fixed by storing bytes).
 - WebKit: 45/46 (1 skipped by design: the pre-Phase-6 Blob-format test, which WebKit's private contexts cannot set up).
 - **Blocked:** deployment needs a hosting decision.
+- Added the product and technical guide (PDF, 15 pages, generated from the real build) and the Phase 7 plan (guided tour, approved by the owner).
 
 ### 2026-12-16 (Phase 5)
 
