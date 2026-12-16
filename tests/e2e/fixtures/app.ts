@@ -10,7 +10,7 @@ export async function upload(page: Page, file: UploadFile): Promise<void> {
 export async function uploadAndSave(page: Page, file: UploadFile): Promise<void> {
   await upload(page, file);
   // Name first: once the new image shows, the save status belongs to it.
-  await expect(page.getByText(file.name, { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Original" }).getByText(file.name, { exact: true })).toBeVisible();
   await expect(page.getByText("Saved in this browser", { exact: true })).toBeVisible();
 }
 
@@ -119,6 +119,65 @@ export function canvasAlpha(page: Page, label: string, width: number, height: nu
     },
     { label, width, height },
   );
+}
+
+/**
+ * Share of pixels (0–1) that differ between a downloaded image (`bytes`, of
+ * type `mimeType`) and the editor canvas named `label`, both drawn at
+ * `width`×`height`. A pixel differs when any channel is off by more than 32
+ * (anti-aliasing may differ slightly between the two renderings).
+ */
+export function differenceFromCanvas(
+  page: Page,
+  label: string,
+  file: { bytes: Buffer; mimeType: string },
+  width: number,
+  height: number,
+): Promise<number> {
+  return page.evaluate(
+    async ({ label, base64, mimeType, width, height }) => {
+      const draw = async (blob: Blob) => {
+        const url = URL.createObjectURL(blob);
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("No 2D context");
+        context.drawImage(image, 0, 0, width, height);
+        URL.revokeObjectURL(url);
+        return context.getImageData(0, 0, width, height).data;
+      };
+      const svg = document.querySelector(`svg[aria-label="${label}"]`);
+      if (!svg) throw new Error(`No canvas "${label}"`);
+      const clone = svg.cloneNode(true) as SVGSVGElement;
+      clone.querySelector("[data-vf-overlay]")?.remove();
+      clone.removeAttribute("style");
+      clone.setAttribute("width", String(width));
+      clone.setAttribute("height", String(height));
+      const expected = await draw(new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml" }));
+      const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+      const actual = await draw(new Blob([bytes], { type: mimeType }));
+      let different = 0;
+      for (let offset = 0; offset < actual.length; offset += 4) {
+        for (let channel = 0; channel < 4; channel++) {
+          if (Math.abs((actual[offset + channel] ?? 0) - (expected[offset + channel] ?? 0)) > 32) {
+            different++;
+            break;
+          }
+        }
+      }
+      return different / (width * height);
+    },
+    { label, base64: file.bytes.toString("base64"), mimeType: file.mimeType, width, height },
+  );
+}
+
+/** Width and height from a PNG's IHDR chunk. */
+export function pngDimensions(bytes: Buffer): { width: number; height: number } {
+  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
 
 /** Waits until the storage status line has finished checking. */

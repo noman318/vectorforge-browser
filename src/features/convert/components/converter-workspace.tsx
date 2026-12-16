@@ -6,6 +6,7 @@ import { ConversionControls } from "@/features/convert/components/conversion-con
 import { ConversionOptions } from "@/features/convert/components/conversion-options";
 import { EditedSvgPreview, ResultPreview } from "@/features/convert/components/result-preview";
 import { useBackgroundPreview } from "@/features/convert/use-background-preview";
+import { DownloadPanel } from "@/features/download/components/download-panel";
 import { EditPanel } from "@/features/editor/components/edit-panel";
 import { useEditPersistence } from "@/features/editor/use-edit-persistence";
 import { useEditorDocument } from "@/features/editor/use-editor-document";
@@ -15,8 +16,8 @@ import { isJobRunning, useConverterStore } from "@/store/converter-store";
 
 /**
  * Shown once an image exists. Rasters: settings, the original next to the
- * result, then the editor. SVG files: the original next to the edited copy,
- * then the editor (they are never traced).
+ * result, then the editor and downloads. SVG files: the original next to
+ * the edited copy, then the editor and downloads (they are never traced).
  */
 export function ConverterWorkspace() {
   const { source, saveStatus, running } = useConverterStore(
@@ -49,6 +50,7 @@ export function ConverterWorkspace() {
         {svgSource ? <EditedSvgPreview sourceId={source.id} /> : <ResultPreview />}
       </div>
       <EditPanel traced={!svgSource} disabled={running} />
+      <DownloadPanel name={source.name} disabled={running} />
     </div>
   );
 }

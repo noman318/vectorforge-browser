@@ -27,6 +27,10 @@ const SAVE_LABELS: Record<SaveStatus, { text: string; tone: string }> = {
   idle: { text: "", tone: "" },
   saving: { text: "Saving…", tone: "text-vf-text-secondary" },
   saved: { text: "Saved in this browser", tone: "text-vf-success" },
+  deleted: {
+    text: "Removed from this browser's saved items. You can still work on this image.",
+    tone: "text-vf-text-secondary",
+  },
   "quota-exceeded": {
     text: "Not saved: browser storage is full. You can still work on this image.",
     tone: "text-vf-warning",

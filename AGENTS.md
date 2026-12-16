@@ -73,6 +73,7 @@ Do not build these unless the project owner changes this document:
 4. Heavy work (decoding, background removal, tracing, optimisation) runs in a **Web Worker**, never on the main thread.
 5. Use stable releases. A dependency version must be at least two weeks old. Verify the WebAssembly VTracer build (licence, size, browser support, cancellation) before adopting it.
 6. No network calls at runtime other than the app's own static assets. The Content Security Policy uses `connect-src 'self'`.
+7. Internal `next/link`s use `prefetch={false}`: Next.js 16's static export writes segment prefetch files under a different path than its client requests, so prefetching 404s on a plain static host. Navigation itself works.
 
 ## TypeScript Rules
 
@@ -193,14 +194,16 @@ Status is honest: *Preparing → Tracing → Optimizing → Done*, with an indet
 ## 4.6 Recent Conversions
 
 - The last conversions (default 20) are kept in the browser: original, result, settings, edits.
-- Reopen, download or delete each one; **Clear all** removes everything.
+- Reopen, download or delete each one; **Clear all** removes everything. Reopening restores the image, settings, latest result and saved edits (not the undo history). The list lives on `/history` (`src/features/history/`).
+- Lowering the recent-items limit deletes the oldest items immediately. Deleting the record of the image that is open keeps the image open, marked as no longer saved.
 - Show storage used and available (`navigator.storage.estimate()`).
 - Request persistent storage (`navigator.storage.persist()`) after the first conversion so the browser does not silently evict data.
 
 ## 4.7 Download
 
 - **SVG** (as edited) and **PNG** (rendered through canvas at 1×, 2× or 4×, longest edge ≤ 4096 px).
-- File names derive from the original name (`logo.png` → `logo.svg`).
+- File names derive from the original name (`logo.png` → `logo.svg`; PNG at 2× → `logo@2x.png`).
+- Both are made from the editor model, so they match the canvas. PNG rendering draws the SVG through an `<img>` onto a canvas on the main thread: workers cannot decode SVG images, and the size cap keeps it short.
 
 ## 4.8 Basic Help
 
@@ -310,6 +313,7 @@ vectorforge-browser/
 ├── src/
 │   ├── app/
 │   │   ├── layout.tsx
+│   │   ├── app-header.tsx    # product name and navigation (both pages)
 │   │   ├── page.tsx          # the converter (single main screen)
 │   │   ├── history/page.tsx  # recent conversions
 │   │   ├── not-found.tsx

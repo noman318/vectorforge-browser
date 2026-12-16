@@ -12,6 +12,7 @@ import { JOB_LIMITS } from "@/lib/config/limits";
 import { StorageError } from "@/storage/errors";
 import {
   MAX_NAME_LENGTH,
+  blobEntrySchema,
   conversionRecordSchema,
   recordBlobRefsSchema,
   type BlobEntry,
@@ -58,17 +59,99 @@ export async function saveUpload(upload: NewUpload, keepLatest: number): Promise
     await requestResult(blobs.add(blobEntry));
     await requestResult(conversions.add(record));
 
-    // Other records' keys in ascending `createdAt` order; the newest are kept
-    // next to the new record (which is never trimmed, even on a timestamp tie).
-    const ids = await requestResult(conversions.index("createdAt").getAllKeys());
-    const others = ids.filter((id) => id !== record.id);
-    const excess = others.slice(0, Math.max(0, others.length - (Math.max(1, keepLatest) - 1)));
-    for (const id of excess) {
-      await deleteRecordAndBlobs(conversions, blobs, id);
-    }
+    // The new record is never trimmed, even on a timestamp tie.
+    await deleteOldest(conversions, blobs, keepLatest, record.id);
     return null;
   });
   return record;
+}
+
+/**
+ * Deletes the oldest records (with their blobs) so at most `keepLatest`
+ * remain; `keep` is never deleted and counts towards the limit. Returns
+ * the IDs it deleted.
+ */
+async function deleteOldest(
+  conversions: IDBObjectStore,
+  blobs: IDBObjectStore,
+  keepLatest: number,
+  keep?: string,
+): Promise<string[]> {
+  // Keys in ascending `createdAt` order.
+  const ids = await requestResult(conversions.index("createdAt").getAllKeys());
+  const others = ids.filter((id) => id !== keep);
+  const room = Math.max(1, keepLatest) - (keep === undefined ? 0 : 1);
+  const excess = others.slice(0, Math.max(0, others.length - room)).map(String);
+  for (const id of excess) {
+    await deleteRecordAndBlobs(conversions, blobs, id);
+  }
+  return excess;
+}
+
+/** Applies a (lowered) recent-items limit now. Resolves with the IDs of the deleted records. */
+export function trimConversions(keepLatest: number): Promise<string[]> {
+  return withTransaction([STORE_CONVERSIONS, STORE_BLOBS], "readwrite", (tx) =>
+    deleteOldest(tx.objectStore(STORE_CONVERSIONS), tx.objectStore(STORE_BLOBS), keepLatest),
+  );
+}
+
+/** Deletes one record and all its blobs. */
+export function deleteConversion(id: string): Promise<void> {
+  return withTransaction([STORE_CONVERSIONS, STORE_BLOBS], "readwrite", async (tx) => {
+    await deleteRecordAndBlobs(tx.objectStore(STORE_CONVERSIONS), tx.objectStore(STORE_BLOBS), id);
+    return null;
+  }).then(() => undefined);
+}
+
+/**
+ * Deletes every record and every blob, including any left without a record
+ * (AGENTS.md §4.6: Clear all removes everything).
+ */
+export function clearConversions(): Promise<void> {
+  return withTransaction([STORE_CONVERSIONS, STORE_BLOBS], "readwrite", async (tx) => {
+    await requestResult(tx.objectStore(STORE_CONVERSIONS).clear());
+    await requestResult(tx.objectStore(STORE_BLOBS).clear());
+    return null;
+  }).then(() => undefined);
+}
+
+/** A record with the contents of its blobs, for reopening it. */
+export interface LoadedConversion {
+  record: ConversionRecord;
+  original: Blob;
+  /** Traced SVG markup, if the record has a result. */
+  result: string | null;
+  /** Edited SVG markup, if the record has edits. */
+  edited: string | null;
+}
+
+/** Reads one record and its blobs. Rejects with `StorageError` when any part is missing. */
+export function loadConversion(id: string): Promise<LoadedConversion> {
+  return withTransaction([STORE_CONVERSIONS, STORE_BLOBS], "readonly", async (tx) => {
+    const record = await readRecord(tx.objectStore(STORE_CONVERSIONS), id);
+    const blobs = tx.objectStore(STORE_BLOBS);
+    const original = await readBlob(blobs, record.original.blobId);
+    const result = record.result ? await readBlob(blobs, record.result.blobId) : null;
+    const edited = record.edited ? await readBlob(blobs, record.edited.blobId) : null;
+    return { record, original, result, edited };
+  }).then(async ({ record, original, result, edited }) => ({
+    record,
+    original,
+    // Text is read after the transaction: awaiting it inside would commit it early.
+    result: result ? await result.text() : null,
+    edited: edited ? await edited.text() : null,
+  }));
+}
+
+/** Reads one blob (an original, result or edits) by ID. */
+export function readStoredBlob(blobId: string): Promise<Blob> {
+  return withTransaction([STORE_BLOBS], "readonly", (tx) => readBlob(tx.objectStore(STORE_BLOBS), blobId));
+}
+
+async function readBlob(blobs: IDBObjectStore, blobId: string): Promise<Blob> {
+  const parsed = blobEntrySchema.safeParse(await requestResult(blobs.get(blobId)));
+  if (!parsed.success) throw new StorageError("failed", "A saved file could not be read.");
+  return parsed.data.blob;
 }
 
 export interface ConversionList {

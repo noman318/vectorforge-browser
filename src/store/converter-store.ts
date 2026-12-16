@@ -16,7 +16,9 @@
  *
  * Used by: the upload panel, source preview, conversion options, status and
  * result preview, the upload flow (`upload-file.ts`), the conversion flow
- * (`run-conversion.ts`) and the preview hook (`use-background-preview.ts`).
+ * (`run-conversion.ts`), the preview hook (`use-background-preview.ts`) and
+ * the history actions (`src/features/history/history-actions.ts`), which
+ * reopen saved records.
  */
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
@@ -56,8 +58,11 @@ export interface SourceImage {
 
 export type UploadStatus = "idle" | "importing" | "ready" | "failed";
 
-/** `idle` before an image exists; otherwise how saving it went. */
-export type SaveStatus = "idle" | "saving" | "saved" | StorageErrorCode;
+/**
+ * `idle` before an image exists; otherwise how saving it went. `deleted`
+ * when its record was deleted from the history while it is still open.
+ */
+export type SaveStatus = "idle" | "saving" | "saved" | "deleted" | StorageErrorCode;
 
 /**
  * `idle` before the first conversion of the current source; a stage while
@@ -161,6 +166,23 @@ export interface ConverterActions {
   conversionSucceeded: (result: ResultInfo) => void;
   /** Ends the job as `failed` (with a message) or `cancelled`. Keeps an earlier result. */
   conversionEnded: (status: "failed" | "cancelled", message?: string) => void;
+  /**
+   * Shows a saved record again (AGENTS.md §4.6): its image, settings and
+   * latest result. The image blob and SVG must already be in `source-blob.ts`
+   * and `result-svg.ts`. Clears any upload error and preview.
+   */
+  recordOpened: (opened: {
+    source: SourceImage;
+    recordId: string;
+    options: ConversionOptions;
+    result: ResultInfo | null;
+  }) => void;
+  /**
+   * Records were deleted from storage (`"all"` after Clear all). If the
+   * open image's record is among them, it is no longer saved: `recordId`
+   * becomes `null` and `saveStatus` `deleted`. The image stays open.
+   */
+  recordsDeleted: (ids: readonly string[] | "all") => void;
   /** Returns to the empty upload screen. */
   reset: () => void;
 }
@@ -283,6 +305,32 @@ export const useConverterStore = create<ConverterStore>()(
           },
           false,
           "converter/conversionEnded",
+        ),
+      recordOpened: ({ source, recordId, options, result }) =>
+        set(
+          {
+            uploadStatus: "ready",
+            uploadError: null,
+            source,
+            saveStatus: "saved",
+            recordId,
+            options,
+            ...NO_PREVIEW,
+            ...IDLE_JOB,
+            jobStatus: result ? "done" : "idle",
+            result,
+          },
+          false,
+          "converter/recordOpened",
+        ),
+      recordsDeleted: (ids) =>
+        set(
+          (state) =>
+            state.recordId !== null && (ids === "all" || ids.includes(state.recordId))
+              ? { recordId: null, saveStatus: "deleted" }
+              : state,
+          false,
+          "converter/recordsDeleted",
         ),
       reset: () => set(initialState(), false, "converter/reset"),
     }),

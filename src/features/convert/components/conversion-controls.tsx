@@ -6,7 +6,7 @@ import { useShallow } from "zustand/react/shallow";
 
 import { cancelConversion, runConversion } from "@/features/convert/run-conversion";
 import { isJobRunning, useConverterStore, type JobStatus } from "@/store/converter-store";
-import { useEditorStore } from "@/store/editor-store";
+import { hasEdits, useEditorStore } from "@/store/editor-store";
 
 const STAGE_LABELS: Partial<Record<JobStatus, string>> = {
   preparing: "Preparing…",
@@ -48,7 +48,7 @@ export function ConversionControls() {
       result: state.result,
     })),
   );
-  const edited = useEditorStore((state) => state.documentKey === result?.id && state.undoStack.length > 0);
+  const edited = useEditorStore((state) => state.documentKey === result?.id && hasEdits(state));
   const running = isJobRunning(jobStatus);
   const stageLabel = STAGE_LABELS[jobStatus];
 

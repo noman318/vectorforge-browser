@@ -19,14 +19,14 @@ A basic image-to-SVG converter that runs entirely in the browser. Convert an ima
 | 2 | Conversion | Done |
 | 3 | Background removal | Done |
 | 4 | Basic editing (colours, text) | Done |
-| 5 | Download and history | Not started |
+| 5 | Download and history | Done |
 | 6 | Polish and release | Not started |
 
 Phase details and exit criteria: `AGENTS.md` §12. Status values: *Not started*, *In progress*, *Done*, *Blocked*.
 
-**Current state:** Phases 0–4 done. Editing: SVG files open directly in the editor (sanitised on import); traced results open in the editor canvas. Palette recolour, single-shape fill (click on the canvas), background colour, text content/colour/size/font, undo/redo (buttons and Ctrl/⌘+Z, Ctrl/⌘+Shift+Z, Esc deselects); edits saved to IndexedDB as an edited SVG. Background removal, conversion, upload and storage as in Phases 1–3. 35 Playwright tests pass on Chromium (WebKit: see Decisions). Git on `develop`; Phases 0–3 committed, Phase 4 staged. No remote.
+**Current state:** Phases 0–5 done. Download: SVG as edited and PNG at 1×/2×/4× (longest edge ≤ 4096 px), names derived from the upload. Recent conversions on `/history`: thumbnails, reopen (image, settings, result, saved edits), SVG download, delete, clear all with confirmation, keep-limit setting applied immediately, storage usage. Editing, background removal, conversion, upload and storage as in Phases 1–4. 41 Playwright tests pass on Chromium (WebKit: see Decisions). Git on `develop`; Phases 0–4 committed, Phase 5 staged. No remote.
 
-**Next step:** Phase 5 — SVG and PNG download; recent conversions list with reopen (including saved edits), delete, clear all, storage usage.
+**Next step:** Phase 6 — polish and release: accessibility pass, inline help and shortcuts list, README, E2E on Chromium, Firefox and WebKit (WebKit on macOS/Linux), deploy the static build.
 
 **Decisions made:**
 
@@ -199,6 +199,18 @@ A static export cannot send headers itself. The CSP is embedded as a `<meta>` ta
 - [x] Measured: a 10,000-shape SVG opens in about 1.3 s; dragging a palette colour across it takes 35–45 ms per frame.
 - [x] E2E: palette recolour with exact undo/redo (buttons and keys) and merged drags; single-shape fill, Esc, background colour; text content/colour/size/font with exact undo/redo, saved with loose text kept; hostile SVG sanitised with no outside requests; SVG rejections (entities, no size, malformed).
 
+
+---
+
+## Phase 5 checklist
+
+- [x] Download panel: SVG serialised from the editor model; PNG drawn through canvas at 1×, 2× or 4× (preference in localStorage), longest edge capped at 4096 px with the capped size shown; file names from the upload (`logo.svg`, `logo@2x.png`).
+- [x] `/history` page with a shared header and navigation: thumbnails (edits → result → original), status, mode, size; Open, SVG download, Delete; Clear all with an inline confirmation; keep-limit select (3–50) applied immediately; storage usage line.
+- [x] Reopen restores image, settings, result and saved edits; further edits save into the same record. Undo history is not restored (not stored).
+- [x] Storage: `loadConversion`, `deleteConversion`, `clearConversions` (clears both stores, orphans included), `trimConversions`.
+- [x] Fixed: Next.js 16 static export prefetch files 404 on a plain static host (path mismatch); internal links no longer prefetch.
+- [x] E2E: SVG and PNG downloads match the edited canvas pixel for pixel (< 1 % differing pixels), PNG size and cap, file names; reopen with result and edits (raster and SVG file); download from the list; delete; clear all leaves no record or blob; lowering the limit deletes the oldest now.
+
 ---
 
 ## Project layout (target)
@@ -249,6 +261,13 @@ Copy only what the basic scope needs; the editor here is much smaller (no shape 
 ## Session log
 
 Newest first. One entry per working session: date, what was done, what is next, anything blocked.
+
+### 2026-12-16 (Phase 5)
+
+- Phase 5 done: SVG/PNG download, recent conversions page with reopen, download, delete, clear all, limit and storage usage.
+- No new dependencies. The smoke test now checks the navigation instead of the old page heading (each page has its own heading; the product name is in the shared header).
+- Checked layout at 1280 px and 390 px: no horizontal scroll.
+- **Next:** Phase 6 — polish and release.
 
 ### 2026-12-16 (Phase 4)
 

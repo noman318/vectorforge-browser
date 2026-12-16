@@ -62,6 +62,8 @@ export interface EditorState {
   openMergeKey: string | null;
   /** Editor ID of the selected shape or text run; `null` = nothing selected. */
   selectedId: string | null;
+  /** The document was parsed from saved edits (a record reopened from the history). */
+  fromSavedEdits: boolean;
   /** Counts changes to `document` since loading; persistence saves when it moves. */
   revision: number;
   /** How saving the latest edits went. */
@@ -69,8 +71,11 @@ export interface EditorState {
 }
 
 export interface EditorActions {
-  /** Shows `document` for `key`, with empty history. */
-  load: (key: string, document: SvgDocument) => void;
+  /**
+   * Shows `document` for `key`, with empty history. `fromSavedEdits` when it
+   * was parsed from saved edits (undo history is not saved).
+   */
+  load: (key: string, document: SvgDocument, fromSavedEdits?: boolean) => void;
   /** Records that the document for `key` could not be parsed. */
   loadFailed: (key: string, message: string) => void;
   /**
@@ -104,6 +109,7 @@ const INITIAL_STATE: EditorState = {
   document: null,
   loadError: null,
   textIds: [],
+  fromSavedEdits: false,
   undoStack: [],
   redoStack: [],
   openMergeKey: null,
@@ -114,17 +120,20 @@ const INITIAL_STATE: EditorState = {
 
 export const canUndo = (state: EditorState) => state.document !== null && state.undoStack.length > 0;
 export const canRedo = (state: EditorState) => state.document !== null && state.redoStack.length > 0;
+/** Whether the document differs from what was traced or opened (saved edits, or edits this session). */
+export const hasEdits = (state: EditorState) => state.fromSavedEdits || state.undoStack.length > 0;
 
 export const useEditorStore = create<EditorStore>()(
   devtools(
     (set) => ({
       ...INITIAL_STATE,
-      load: (key, document) =>
+      load: (key, document, fromSavedEdits = false) =>
         set(
           {
             ...INITIAL_STATE,
             documentKey: key,
             document,
+            fromSavedEdits,
             textIds: editableTexts(document).map((entry) => entry.element.id),
           },
           false,

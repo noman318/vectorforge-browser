@@ -12,7 +12,7 @@ test("static build loads with the security policy and no errors", async ({ page 
   expect(response?.headers()["content-security-policy"]).toContain("connect-src 'self'");
   await expect(page.locator('meta[http-equiv="Content-Security-Policy"]')).toHaveCount(1);
 
-  await expect(page.getByRole("heading", { name: "VectorForge Browser" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Converter" })).toHaveAttribute("aria-current", "page");
   // React hydrated under the policy (inline Next.js scripts were allowed).
   await page.waitForLoadState("networkidle");
   expect(problems).toEqual([]);
@@ -22,7 +22,7 @@ test("unknown paths show the not-found page", async ({ page }) => {
   await page.goto("/does-not-exist");
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   await page.getByRole("link", { name: "Back to the converter" }).click();
-  await expect(page.getByRole("heading", { name: "VectorForge Browser" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Converter" })).toHaveAttribute("aria-current", "page");
 });
 
 test("makes no requests to other origins", async ({ page, baseURL }) => {
