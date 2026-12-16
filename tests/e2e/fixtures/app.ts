@@ -15,8 +15,15 @@ export async function uploadAndSave(page: Page, file: UploadFile): Promise<void>
 }
 
 export interface StoredContents {
-  records: { id: string; name: string; original?: { blobId?: string } }[];
-  blobs: { id: string; size: number; type: string; containsMarker: boolean }[];
+  records: {
+    id: string;
+    name: string;
+    status: string;
+    original?: { blobId?: string };
+    result?: { blobId?: string; width?: number; height?: number };
+    settings?: { mode?: string };
+  }[];
+  blobs: { id: string; size: number; type: string; containsMarker: boolean; text?: string }[];
 }
 
 /**
@@ -45,7 +52,14 @@ export function readStorage(page: Page, marker = ""): Promise<StoredContents> {
         const bytes = new Uint8Array(await blob.arrayBuffer());
         let text = "";
         for (const byte of bytes) text += String.fromCharCode(byte);
-        return { id, size: blob.size, type: blob.type, containsMarker: marker !== "" && text.includes(marker) };
+        return {
+          id,
+          size: blob.size,
+          type: blob.type,
+          containsMarker: marker !== "" && text.includes(marker),
+          // SVG results are text; return them for inspection.
+          text: blob.type === "image/svg+xml" ? text : undefined,
+        };
       }),
     );
     return { records, blobs };

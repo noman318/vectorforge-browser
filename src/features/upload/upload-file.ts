@@ -72,10 +72,11 @@ export async function uploadFile(file: File): Promise<void> {
   }
 
   // After the first saved item, ask the browser not to evict our data
-  // (AGENTS.md §4.6).
+  // (AGENTS.md §4.6). Not awaited: Firefox shows a permission prompt and the
+  // promise stays pending until the user answers.
   if (!persistenceRequested && !history.persisted) {
     persistenceRequested = true;
-    await requestPersistentStorage();
+    void requestPersistentStorage().then(() => history.refresh());
   }
   await history.refresh();
 }

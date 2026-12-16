@@ -9,7 +9,16 @@ const eslintConfig = defineConfig([
     rules: {
       // AGENTS.md §2: no `any`; use `unknown` at boundaries and narrow it.
       "@typescript-eslint/no-explicit-any": "error",
+      // Zod must be configured jitless before any schema exists (CSP).
+      "no-restricted-imports": [
+        "error",
+        { paths: [{ name: "zod", message: 'Import { z } from "@/lib/validation" instead.' }] },
+      ],
     },
+  },
+  {
+    files: ["src/lib/validation.ts"],
+    rules: { "no-restricted-imports": "off" },
   },
   globalIgnores([
     ".next/**",

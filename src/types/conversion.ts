@@ -12,3 +12,33 @@ export type RasterFormat = (typeof RASTER_FORMATS)[number];
  */
 export const STORED_IMAGE_TYPES = ["image/png", "image/jpeg"] as const;
 export type StoredImageType = (typeof STORED_IMAGE_TYPES)[number];
+
+/** Three-step level used by the Detail and Smoothness settings (AGENTS.md §4.2). */
+export const LEVELS = ["low", "medium", "high"] as const;
+export type Level = (typeof LEVELS)[number];
+
+/** Settings for one conversion. Ranges: `OPTION_RANGES` in `src/lib/config/limits.ts`. */
+export interface ConversionOptions {
+  mode: ConversionMode;
+  /** Colours in the result, 2–32. Used by Colour and Photo. */
+  colors: number;
+  /** Black & white cut-off, 0–255: darker pixels become black. */
+  threshold: number;
+  detail: Level;
+  smoothness: Level;
+}
+
+/** Worker stages, in order (AGENTS.md §6). */
+export const CONVERSION_STAGES = ["preparing", "tracing", "optimizing"] as const;
+export type ConversionStage = (typeof CONVERSION_STAGES)[number];
+
+/** Why a conversion failed inside the worker. */
+export const CONVERSION_ERROR_CODES = [
+  "decode-failed",
+  "engine-load-failed",
+  "trace-failed",
+  "empty-result",
+  "optimize-failed",
+  "failed",
+] as const;
+export type ConversionErrorCode = (typeof CONVERSION_ERROR_CODES)[number];

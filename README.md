@@ -16,7 +16,7 @@ A basic image-to-SVG converter that runs entirely in the browser. Convert an ima
 | ----- | ---- | ------ |
 | 0 | Foundation | Done |
 | 1 | Upload and storage | Done |
-| 2 | Conversion | Not started |
+| 2 | Conversion | Done |
 | 3 | Background removal | Not started |
 | 4 | Basic editing (colours, text) | Not started |
 | 5 | Download and history | Not started |
@@ -24,9 +24,9 @@ A basic image-to-SVG converter that runs entirely in the browser. Convert an ima
 
 Phase details and exit criteria: `AGENTS.md` §12. Status values: *Not started*, *In progress*, *Done*, *Blocked*.
 
-**Current state:** Phases 0 and 1 done. Uploads (PNG, JPEG, WebP, BMP) are checked by signature and header dimensions, decoded and re-encoded in an import worker, shown with their details, and saved to IndexedDB (`src/storage/`, Zod-validated reads, recent-items limit, quota and blocked-storage handling, persistent-storage request). Storage status line on the converter screen. 18 Playwright tests pass on Chromium. Git on `develop` (one commit: Phase 0); Phase 1 is staged, not committed. No remote.
+**Current state:** Phases 0–2 done. Upload and storage as in Phase 1. Conversion: Colour, Black & white and Photo modes with colours/threshold, detail and smoothness settings; VTracer (WebAssembly) in `src/workers/convert.worker.ts`; sanitise + SVGO + `viewBox` in the worker; DOMPurify before rendering; honest stages with elapsed time; Cancel and a 120 s timeout terminate the worker; results and settings saved to IndexedDB. 27 Playwright tests pass on Chromium and Firefox (WebKit: see Decisions). Git on `develop` (one commit: Phase 0); Phases 1–2 are staged, not committed. No remote.
 
-**Next step:** Phase 2 — conversion. First resolve open decision 1 (verify the VTracer WebAssembly build).
+**Next step:** Phase 3 — background removal (border flood fill with tolerance, preview, `previewBackground` worker message).
 
 **Decisions made:**
 
@@ -36,8 +36,30 @@ Phase details and exit criteria: `AGENTS.md` §12. Status values: *Not started*,
 
 **Open decisions:**
 
-1. WebAssembly VTracer: the official `@visioncortex/vtracer` 1.0.0 was published on 2026-11-30 and becomes eligible under the "at least two weeks old" rule on 2026-12-14. Verify it (licence, bundle size, browser support, works inside a Web Worker, can be stopped with `worker.terminate()`) or choose a vetted community build.
-2. Hosting for the static build (any static host works; it should send the headers in `serve.json`).
+1. Hosting for the static build (any static host works; it should send the headers in `serve.json`).
+
+**VTracer verification (2026-12-16) — `@visioncortex/vtracer` 1.0.0 passes, with one integration caveat:**
+
+| Check | Result |
+| ----- | ------ |
+| Licence | MIT OR Apache-2.0 |
+| Age | Published 2026-11-30 (16 days; rule needs 14) |
+| Size | `vtracer_wasm_bg.wasm` 688 KB, ~285 KB gzipped; loaded lazily |
+| API | `vectorize_rgba(rgba, width, height, options)` takes raw RGBA, so our own preprocessing feeds it directly. Options include presets (`bw`, `poster`, `photo`), `maxColors`, `filterSpeckle`, `binaryThreshold`, `pathPrecision`, `cornerThreshold`, `lengthThreshold`, `spliceThreshold`, `layerDifference` |
+| Browsers | Works in a module Web Worker under our CSP (`'wasm-unsafe-eval'`, `connect-src 'self'`) on Chromium 159, Firefox 159 and WebKit 27.2, with no console errors |
+| Output | Only `<path>` elements: no `<image>`, base64 or scripts. Has `width`/`height` but **no `viewBox`**, which Phase 2 adds after tracing |
+| Cancel | `worker.terminate()` stops a running trace at once on all three engines, and no further messages arrive |
+| Errors | Invalid input throws a catchable JS `Error`; the module keeps working afterwards |
+| Main thread | Stays responsive during long traces (worst timer lag 47 ms on WebKit) |
+
+- **Caveat:** the npm package is a Node build (`wasm-pack --target nodejs`). Its loader reads the `.wasm` with `fs.readFileSync`, so it cannot be bundled for the browser as-is. The `.wasm` itself only imports standard wasm-bindgen helpers (no `fs`, no threads). Plan: pin the package as a dependency for provenance and licence, copy `vtracer_wasm_bg.wasm` into `public/wasm/`, and keep a small browser loader derived from its glue code (the same functions, loaded with `WebAssembly.instantiateStreaming`). A sync script regenerates both and fails if the glue changes shape. No Rust toolchain is needed.
+- **Phase 2 findings (2026-12-16):**
+  - Real photos (Windows stock wallpapers) at 8–9 MP took 30–145 s to trace; at 1 MP 2–5 s, at 0.5 MP about 2 s. Budgets were set per mode from these numbers (see `TRACE_LIMITS`).
+  - **WebKit on Windows (Playwright 27.2) has no `OffscreenCanvas` in workers**, so uploads fail there with "This browser cannot process images in the background…". Real Safari has it since 16.4. Phase 6 must run the WebKit suite on macOS or Linux (for example in CI) to verify Safari.
+  - Firefox showed two real bugs, both fixed: `navigator.storage.persist()` waits for a permission prompt (no longer awaited), and Firefox decodes PNGs with corrupt image data as blank pixels (PNG data is now inflated with `DecompressionStream` to reject it consistently).
+  - Zod 4 probes `new Function`; Firefox logs the CSP block as an error. Fixed with `jitless` (`src/lib/validation.ts`).
+  - `npm audit`: 3 moderate advisories in `css-what` (via SVGO's `css-select`) about selector parsing. The only offered fix downgrades SVGO to 3.0.3. Exposure is low: our sanitiser removes `<style>` before any CSS-selector plugin runs, and traced output has no CSS. Re-check when SVGO updates.
+- **Earlier risk note:** the `photo` preset on noisy synthetic pixels is slow: about 22 s for 1 MP and about 145 s for 4 MP on all three engines, and `maxColors` did not help on noise. Measure real photos after our own quantisation; `TRACE_LIMITS.photoMaxPixels` (2 MP) may need lowering to stay under the 120 s timeout.
 
 ---
 
@@ -137,6 +159,21 @@ A static export cannot send headers itself. The CSP is embedded as a `<meta>` ta
 
 ---
 
+## Phase 2 checklist
+
+- [x] VTracer 1.0.0 pinned; `npm run vtracer:sync` copies the `.wasm` and generates the browser loader (`src/lib/processing/vtracer/`). The `.wasm` is bundled as a hashed asset and loaded lazily in the worker.
+- [x] Convert worker (`src/workers/convert.worker.ts`) with the typed messages from `AGENTS.md` §6; client with Cancel and 120 s timeout (`worker.terminate()`, fresh worker next time).
+- [x] Preprocessing: decode, downscale to the per-mode tracing budget (measured: Colour 2 MP, Photo 1 MP, Black & white 4 MP, 1 MP on low-memory devices). Colour reduction and threshold use VTracer's own `maxColors` / `binaryThreshold` instead of separate TypeScript passes.
+- [x] Three modes with presets; Colours / Threshold, Detail, Smoothness (`src/lib/config/presets.ts`).
+- [x] Sanitise (allowlist SVGO plugin, ported) → SVGO `preset-default` → `viewBox` + original size, in one pass in the worker. `mergePaths`, `moveElemsAttrsToGroup` and default-fill removal are off so every shape keeps its own explicit fill for Phase 4.
+- [x] DOMPurify second pass on the main thread; the result renders as an `<img>` from a blob URL (inline rendering comes with the editor in Phase 4).
+- [x] Honest status: Preparing → Tracing → Optimizing → Done, with elapsed seconds; no percentages.
+- [x] Records store settings, status (`converting`, `done`, `failed`, `cancelled`; stale `converting` reads as `interrupted`) and the result SVG blob.
+- [x] Upload and settings are locked while a conversion runs.
+- [x] E2E: every mode produces vector-only SVG with `viewBox`; black & white has only black shapes; cancel stops within 2 s and a fresh worker converts next; main thread frames stay under 200 ms while tracing; timeout (fake clock); result survives reload.
+
+---
+
 ## Project layout (target)
 
 ```text
@@ -186,13 +223,22 @@ Copy only what the basic scope needs; the editor here is much smaller (no shape 
 
 Newest first. One entry per working session: date, what was done, what is next, anything blocked.
 
+### 2026-12-16 (Phase 2)
+
+- Phase 2 done: VTracer loader and sync script, convert worker and client (cancel, timeout), preprocessing with per-mode budgets, three modes and settings, sanitise + SVGO + `viewBox`, DOMPurify, status UI, result preview next to the original, records with settings and results.
+- Dependencies added (exact, each ≥ 14 days old): `@visioncortex/vtracer` 1.0.0, `svgo` 4.1.0, `dompurify` 3.5.1.
+- Ran the whole suite once on Firefox and WebKit ahead of Phase 6: Firefox found three bugs (fixed, see Decisions); WebKit on Windows lacks worker `OffscreenCanvas` (test-environment gap, needs macOS/Linux).
+- Checked layout at 1280 px and 390 px: no horizontal scroll.
+- **Next:** Phase 3 — background removal.
+
 ### 2026-12-16
 
 - Phase 1 done: upload (signature detection, header dimension checks, re-encoding in `src/workers/import.worker.ts`), IndexedDB storage (`src/storage/`), `useConverterStore` and `useHistoryStore`, upload panel and storage status line.
 - Decisions: uploads run in their own import worker, separate from the future convert worker (`AGENTS.md` §6, §8 updated). SVG uploads are declined with a message until the sanitiser lands in Phase 2. Persistent storage is requested after the first saved upload.
 - Turbopack only compiles workers written as the literal `new Worker(new URL(...), { type: "module" })` expression. It also copies the worker's `.ts` source into `out/_next/static/media/`; the file is unused and harmless.
 - Verified: typecheck and lint clean; 18 Playwright tests pass on Chromium against the static build (Firefox and WebKit come in Phase 6).
-- **Next:** Phase 2 — verify `@visioncortex/vtracer` (open decision 1), then the convert worker.
+- Verified `@visioncortex/vtracer` 1.0.0 in a throwaway test site (Chromium, Firefox, WebKit): licence, size, worker + CSP, vector-only output, instant `terminate()`. It is a Node build, so it needs a small browser loader (details under Decisions). Playwright Firefox and WebKit are now installed locally.
+- **Next:** Phase 2 — wasm loader, convert worker, preprocessing, three modes, sanitiser + SVGO, status, cancel, timeout.
 
 ### 2026-12-15
 

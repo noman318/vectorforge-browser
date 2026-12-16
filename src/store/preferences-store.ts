@@ -13,7 +13,7 @@
  * Used by: conversion options (default mode), download panel (PNG scale),
  * history (recent-items limit). Read it with selectors, never as a whole.
  */
-import { z } from "zod";
+import { z } from "@/lib/validation";
 import { create } from "zustand";
 import { createJSONStorage, devtools, persist } from "zustand/middleware";
 

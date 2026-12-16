@@ -7,6 +7,7 @@ export const UPLOAD_ERROR_CODES = [
   "dimensions-too-large",
   "corrupt-image",
   "too-large-for-browser",
+  "unsupported-browser",
   "timeout",
   "failed",
 ] as const;

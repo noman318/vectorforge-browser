@@ -8,6 +8,8 @@ import {
   requestResult,
   withTransaction,
 } from "@/storage/db";
+import { JOB_LIMITS } from "@/lib/config/limits";
+import { StorageError } from "@/storage/errors";
 import {
   MAX_NAME_LENGTH,
   conversionRecordSchema,
@@ -15,7 +17,15 @@ import {
   type BlobEntry,
   type ConversionRecord,
   type StoredImage,
+  type StoredResult,
 } from "@/storage/schemas";
+import type { ConversionOptions } from "@/types/conversion";
+
+/**
+ * A record still `converting` this long after its last update belongs to a
+ * tab that closed mid-conversion (a live one would have timed out).
+ */
+const INTERRUPTED_AFTER_MS = JOB_LIMITS.timeoutMs + 30_000;
 
 export interface NewUpload {
   name: string;
@@ -73,10 +83,16 @@ export function listConversions(): Promise<ConversionList> {
     const raw: unknown[] = await requestResult(tx.objectStore(STORE_CONVERSIONS).getAll());
     const records: ConversionRecord[] = [];
     let skipped = 0;
+    const now = Date.now();
     for (const item of raw) {
       const parsed = conversionRecordSchema.safeParse(item);
-      if (parsed.success) records.push(parsed.data);
-      else skipped += 1;
+      if (!parsed.success) {
+        skipped += 1;
+        continue;
+      }
+      const record = parsed.data;
+      const stale = record.status === "converting" && now - record.updatedAt > INTERRUPTED_AFTER_MS;
+      records.push(stale ? { ...record, status: "interrupted" } : record);
     }
     if (skipped > 0) {
       console.warn(`[storage] Skipped ${skipped} invalid conversion record(s).`);
@@ -84,6 +100,82 @@ export function listConversions(): Promise<ConversionList> {
     records.sort((a, b) => b.createdAt - a.createdAt);
     return { records, skipped };
   });
+}
+
+/** Marks a record as converting with `settings`. */
+export function markConverting(id: string, settings: ConversionOptions): Promise<void> {
+  return updateRecord(id, (record) => ({
+    ...record,
+    status: "converting",
+    settings,
+    errorMessage: undefined,
+  }));
+}
+
+/**
+ * Stores a conversion result (already sanitised) and marks the record done,
+ * replacing any earlier result blob — all in one transaction.
+ */
+export function saveResult(
+  id: string,
+  svg: string,
+  meta: Omit<StoredResult, "blobId" | "bytes">,
+): Promise<void> {
+  const blob = new Blob([svg], { type: "image/svg+xml" });
+  const blobEntry: BlobEntry = { id: crypto.randomUUID(), blob };
+  return withTransaction([STORE_CONVERSIONS, STORE_BLOBS], "readwrite", async (tx) => {
+    const conversions = tx.objectStore(STORE_CONVERSIONS);
+    const blobs = tx.objectStore(STORE_BLOBS);
+    const record = await readRecord(conversions, id);
+    if (record.result) await requestResult(blobs.delete(record.result.blobId));
+    await requestResult(blobs.add(blobEntry));
+    const updated: ConversionRecord = {
+      ...record,
+      status: "done",
+      updatedAt: Date.now(),
+      result: { ...meta, blobId: blobEntry.id, bytes: blob.size },
+      errorMessage: undefined,
+    };
+    await requestResult(conversions.put(updated));
+    return null;
+  }).then(() => undefined);
+}
+
+/** Records a failed or cancelled attempt. An earlier result is kept. */
+export function markFinished(
+  id: string,
+  status: "failed" | "cancelled",
+  errorMessage?: string,
+): Promise<void> {
+  return updateRecord(id, (record) => ({
+    ...record,
+    status,
+    errorMessage: errorMessage?.slice(0, 500),
+  }));
+}
+
+async function readRecord(conversions: IDBObjectStore, id: string): Promise<ConversionRecord> {
+  const raw: unknown = await requestResult(conversions.get(id));
+  const parsed = conversionRecordSchema.safeParse(raw);
+  if (!parsed.success) throw new StorageError("failed", "The saved conversion could not be read.");
+  return parsed.data;
+}
+
+function updateRecord(
+  id: string,
+  change: (record: ConversionRecord) => ConversionRecord,
+): Promise<void> {
+  return withTransaction([STORE_CONVERSIONS], "readwrite", async (tx) => {
+    const conversions = tx.objectStore(STORE_CONVERSIONS);
+    const record = await readRecord(conversions, id);
+    const updated = { ...change(record), updatedAt: Date.now() };
+    // Drop keys explicitly cleared with `undefined`.
+    for (const key of Object.keys(updated) as (keyof ConversionRecord)[]) {
+      if (updated[key] === undefined) delete updated[key];
+    }
+    await requestResult(conversions.put(updated));
+    return null;
+  }).then(() => undefined);
 }
 
 /** Deletes one record and its blobs inside the caller's transaction. */
@@ -94,7 +186,10 @@ async function deleteRecordAndBlobs(
 ): Promise<void> {
   const raw: unknown = await requestResult(conversions.get(id));
   const refs = recordBlobRefsSchema.safeParse(raw);
-  const blobId = refs.success ? refs.data.original?.blobId : undefined;
-  if (blobId) await requestResult(blobs.delete(blobId));
+  if (refs.success) {
+    for (const blobId of [refs.data.original?.blobId, refs.data.result?.blobId]) {
+      if (blobId) await requestResult(blobs.delete(blobId));
+    }
+  }
   await requestResult(conversions.delete(id));
 }

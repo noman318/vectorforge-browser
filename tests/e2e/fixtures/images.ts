@@ -117,3 +117,25 @@ export async function makeCanvasImage(
 export function pngFile(name = "logo.png", width = 40, height = 30): UploadFile {
   return { name, mimeType: "image/png", buffer: makePng(width, height) };
 }
+
+/**
+ * Random noise: the slowest input for the tracer (~20 s in Photo mode at
+ * 1 MP), used to test cancel and timeout while tracing really runs.
+ */
+export function makeNoisePng(width: number, height: number): Buffer {
+  let seed = 42;
+  // High bits: the low bits of this generator repeat quickly.
+  const random = () => ((seed = (seed * 1103515245 + 12345) >>> 0) >>> 16) & 255;
+  const rows: Buffer[] = [];
+  for (let y = 0; y < height; y++) {
+    const row = Buffer.alloc(1 + width * 4);
+    for (let x = 0; x < width; x++) row.set([random(), random(), random(), 255], 1 + x * 4);
+    rows.push(row);
+  }
+  return Buffer.concat([
+    PNG_SIGNATURE,
+    ihdr(width, height),
+    pngChunk("IDAT", deflateSync(Buffer.concat(rows), { level: 1 })),
+    pngChunk("IEND", Buffer.alloc(0)),
+  ]);
+}

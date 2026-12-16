@@ -4,11 +4,10 @@ import { CircleAlert, ImageUp, LoaderCircle } from "lucide-react";
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { useShallow } from "zustand/react/shallow";
 
-import { SourcePreview } from "@/features/upload/components/source-preview";
 import { uploadFile } from "@/features/upload/upload-file";
 import { UPLOAD_LIMITS } from "@/lib/config/limits";
 import { formatDimensions } from "@/lib/format";
-import { useConverterStore } from "@/store/converter-store";
+import { isJobRunning, useConverterStore } from "@/store/converter-store";
 
 /**
  * Advisory only — it filters the file picker. The real check is the
@@ -19,23 +18,27 @@ const ACCEPT = "image/png,image/jpeg,image/webp,image/bmp,.png,.jpg,.jpeg,.webp,
 const MB = 1024 * 1024;
 const LIMITS_HINT = `PNG, JPEG, WebP or BMP · up to ${UPLOAD_LIMITS.maxFileSizeBytes / MB} MB and ${formatDimensions(UPLOAD_LIMITS.maxWidthPx, UPLOAD_LIMITS.maxHeightPx)}`;
 
-/** Upload step: drop zone and file picker, then the uploaded image. */
+/**
+ * Upload step: a drop zone before the first image, then a compact bar to
+ * replace it. Locked while a conversion runs (AGENTS.md §6: one at a time).
+ */
 export function UploadPanel() {
-  const { uploadStatus, uploadError, source, saveStatus } = useConverterStore(
+  const { uploadStatus, uploadError, hasSource, converting } = useConverterStore(
     useShallow((state) => ({
       uploadStatus: state.uploadStatus,
       uploadError: state.uploadError,
-      source: state.source,
-      saveStatus: state.saveStatus,
+      hasSource: state.source !== null,
+      converting: isJobRunning(state.jobStatus),
     })),
   );
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const importing = uploadStatus === "importing";
+  const locked = importing || converting;
 
   const startUpload = (files: FileList | null) => {
     const file = files?.[0];
-    if (file && !importing) void uploadFile(file);
+    if (file && !locked) void uploadFile(file);
   };
 
   const onInputChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -47,7 +50,7 @@ export function UploadPanel() {
   const onDragOver = (event: DragEvent) => {
     if (!event.dataTransfer.types.includes("Files")) return;
     event.preventDefault();
-    event.dataTransfer.dropEffect = importing ? "none" : "copy";
+    event.dataTransfer.dropEffect = locked ? "none" : "copy";
     setDragging(true);
   };
 
@@ -67,7 +70,7 @@ export function UploadPanel() {
     <button
       type="button"
       onClick={() => inputRef.current?.click()}
-      disabled={importing}
+      disabled={locked}
       className={
         variant === "primary"
           ? "inline-flex items-center gap-2 rounded-vf-md bg-vf-accent px-4 py-2 text-sm font-medium text-vf-on-accent hover:bg-vf-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-vf-accent active:bg-vf-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
@@ -100,16 +103,17 @@ export function UploadPanel() {
         aria-label="Image file"
       />
 
-      {source ? (
-        <>
-          <div
-            className={`flex flex-wrap items-center justify-between gap-2 rounded-vf-md ${dragging ? "outline-2 outline-offset-4 outline-vf-accent outline-dashed" : ""}`}
-          >
-            <h2 className="text-sm font-medium text-vf-text-secondary">Original image</h2>
-            {pickButton("Choose another image", "secondary")}
-          </div>
-          <SourcePreview source={source} saveStatus={saveStatus} />
-        </>
+      {hasSource ? (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-vf-md ${dragging ? "outline-2 outline-offset-4 outline-vf-accent outline-dashed" : ""}`}
+        >
+          <p className="text-sm text-vf-text-secondary">
+            {converting
+              ? "Cancel the conversion to use another image."
+              : "Drop another image here or choose one to replace it."}
+          </p>
+          {pickButton("Choose another image", "secondary")}
+        </div>
       ) : (
         <div
           className={`flex min-h-72 flex-col items-center justify-center gap-3 rounded-vf-lg border-2 border-dashed px-4 py-10 text-center transition-colors ${

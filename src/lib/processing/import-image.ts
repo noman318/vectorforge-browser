@@ -2,6 +2,7 @@ import { UPLOAD_LIMITS } from "@/lib/config/limits";
 import { formatDimensions } from "@/lib/format";
 import { detectFileKind } from "@/lib/processing/file-signature";
 import { readImageDimensions } from "@/lib/processing/image-header";
+import { isPngIntact } from "@/lib/processing/png-integrity";
 import { UploadError } from "@/lib/processing/upload-error";
 import type { RasterFormat, StoredImageType } from "@/types/conversion";
 
@@ -34,6 +35,12 @@ const MB = 1024 * 1024;
  * @throws UploadError
  */
 export async function importImage(file: Blob): Promise<ImportedImage> {
+  if (typeof OffscreenCanvas === "undefined" || typeof createImageBitmap === "undefined") {
+    throw new UploadError(
+      "unsupported-browser",
+      "This browser cannot process images in the background. Use a current version of Chrome, Edge, Firefox or Safari.",
+    );
+  }
   if (file.size === 0) {
     throw new UploadError("empty-file", "This file is empty.");
   }
@@ -68,6 +75,9 @@ export async function importImage(file: Blob): Promise<ImportedImage> {
       "dimensions-too-large",
       `This image is ${formatDimensions(header.width, header.height)}. The maximum is ${formatDimensions(UPLOAD_LIMITS.maxWidthPx, UPLOAD_LIMITS.maxHeightPx)}.`,
     );
+  }
+  if (kind === "png" && !(await isPngIntact(bytes))) {
+    throw new UploadError("corrupt-image", "This image is damaged and cannot be read.");
   }
 
   let bitmap: ImageBitmap;

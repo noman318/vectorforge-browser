@@ -12,13 +12,17 @@
     "serve": "serve out -c ../serve.json -l 4173",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "vtracer:sync": "node scripts/sync-vtracer.mjs"
   },
   "dependencies": {
+    "@visioncortex/vtracer": "1.0.0",
+    "dompurify": "3.5.1",
     "lucide-react": "1.85.0",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "svgo": "4.1.0",
     "zod": "4.6.7",
     "zustand": "5.1.0"
   },

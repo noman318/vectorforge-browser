@@ -77,7 +77,7 @@ Do not build these unless the project owner changes this document:
 ## TypeScript Rules
 
 - Strict mode; no `any`. Use `unknown` at boundaries (files, storage, worker messages) and narrow it.
-- Validate everything read from storage with Zod — stored data may be old or corrupted.
+- Validate everything read from storage with Zod — stored data may be old or corrupted. Import `z` from `@/lib/validation` (configured `jitless`, so Zod never probes `eval` under the CSP); ESLint blocks direct `zod` imports.
 - Worker messages are discriminated unions.
 - Domain types stay independent of UI components.
 
@@ -251,7 +251,8 @@ type WorkerResponse =
 ```
 
 - **Cancel / timeout:** `worker.terminate()` and create a fresh worker for the next job. This is the only reliable way to stop WebAssembly mid-trace.
-- The WebAssembly module is lazy-loaded the first time a conversion starts.
+- The WebAssembly module is lazy-loaded the first time a conversion starts. `@visioncortex/vtracer` ships a Node-only loader, so `npm run vtracer:sync` copies its `.wasm` and generates a browser loader into `src/lib/processing/vtracer/` (committed; regenerate after upgrading).
+- Sanitising runs in the worker as an SVGO plugin (no DOM needed), in the same pass as optimisation; DOMPurify is the second pass on the main thread before rendering.
 - Job states: `idle → preparing → tracing → optimizing → done`, or `failed` / `cancelled`. Never fake progress.
 - If the tab closes during a conversion, the record is left as `interrupted` and the user can retry it.
 
@@ -313,6 +314,7 @@ vectorforge-browser/
 │   ├── lib/
 │   │   ├── config/           # limits, presets
 │   │   ├── processing/       # decode, background removal, quantise, threshold, trace, optimise
+│   │   │   └── vtracer/      # GENERATED browser loader + .wasm (scripts/sync-vtracer.mjs)
 │   │   └── svg/              # parse, serialise, sanitise
 │   ├── storage/              # IndexedDB wrapper, schemas, migrations, quota helpers
 │   ├── store/                # global Zustand stores

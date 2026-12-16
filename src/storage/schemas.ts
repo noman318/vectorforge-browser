@@ -3,9 +3,10 @@
  * Stored data may be old, from another version or corrupted, so nothing is
  * trusted until it parses.
  */
-import { z } from "zod";
+import { z } from "@/lib/validation";
 
-import { RASTER_FORMATS, STORED_IMAGE_TYPES } from "@/types/conversion";
+import { OPTION_RANGES } from "@/lib/config/limits";
+import { CONVERSION_MODES, LEVELS, RASTER_FORMATS, STORED_IMAGE_TYPES } from "@/types/conversion";
 
 /** Longest file name kept; longer names are cut when saving. */
 export const MAX_NAME_LENGTH = 255;
@@ -31,10 +32,40 @@ export const storedImageSchema = z.object({
 export type StoredImage = z.infer<typeof storedImageSchema>;
 
 /**
- * Record lifecycle. Phase 1 stores uploads only; conversion states are added
- * by Phase 2 (adding enum values keeps old records valid).
+ * Record lifecycle: `uploaded` → `converting` → `done` | `failed` |
+ * `cancelled`. A record left `converting` when its tab closed is reported as
+ * `interrupted` (see `listConversions`). Adding values keeps old records valid.
  */
-export const CONVERSION_STATUSES = ["uploaded"] as const;
+export const CONVERSION_STATUSES = [
+  "uploaded",
+  "converting",
+  "done",
+  "failed",
+  "cancelled",
+  "interrupted",
+] as const;
+export type ConversionStatus = (typeof CONVERSION_STATUSES)[number];
+
+export const conversionOptionsSchema = z.object({
+  mode: z.enum(CONVERSION_MODES),
+  colors: z.number().int().min(OPTION_RANGES.colors.min).max(OPTION_RANGES.colors.max),
+  threshold: z.number().int().min(OPTION_RANGES.threshold.min).max(OPTION_RANGES.threshold.max),
+  detail: z.enum(LEVELS),
+  smoothness: z.enum(LEVELS),
+});
+
+/** The traced SVG of a record; its markup lives in `blobs` (`image/svg+xml`). */
+export const storedResultSchema = z.object({
+  blobId: z.string().min(1),
+  /** Size of the SVG markup, in bytes. */
+  bytes: z.number().int().nonnegative(),
+  /** SVG `width`/`height` (the original image size), in pixels. */
+  width: positiveInt,
+  height: positiveInt,
+  /** Worker time for the conversion, in milliseconds. */
+  ms: z.number().nonnegative(),
+});
+export type StoredResult = z.infer<typeof storedResultSchema>;
 
 export const conversionRecordSchema = z.object({
   id: z.string().min(1),
@@ -45,6 +76,12 @@ export const conversionRecordSchema = z.object({
   updatedAt: z.number().int().nonnegative(),
   status: z.enum(CONVERSION_STATUSES),
   original: storedImageSchema,
+  /** Settings of the latest conversion attempt. */
+  settings: conversionOptionsSchema.optional(),
+  /** The latest successful result. Kept when a later attempt fails. */
+  result: storedResultSchema.optional(),
+  /** User-facing reason of the latest failure. */
+  errorMessage: z.string().max(500).optional(),
 });
 export type ConversionRecord = z.infer<typeof conversionRecordSchema>;
 
@@ -61,4 +98,5 @@ export type BlobEntry = z.infer<typeof blobEntrySchema>;
  */
 export const recordBlobRefsSchema = z.object({
   original: z.object({ blobId: z.string() }).partial().optional(),
+  result: z.object({ blobId: z.string() }).partial().optional(),
 });

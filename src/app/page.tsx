@@ -1,3 +1,4 @@
+import { ConverterWorkspace } from "@/features/convert/components/converter-workspace";
 import { StorageStatus } from "@/features/history/components/storage-status";
 import { UploadPanel } from "@/features/upload/components/upload-panel";
 
@@ -15,6 +16,7 @@ export default function ConverterPage() {
           Everything runs in your browser; files never leave your device.
         </p>
         <UploadPanel />
+        <ConverterWorkspace />
         <footer className="mt-auto border-t border-vf-border pt-4">
           <StorageStatus />
         </footer>
