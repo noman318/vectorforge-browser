@@ -1,0 +1,188 @@
+# VectorForge Browser
+
+A basic image-to-SVG converter that runs entirely in the browser. Convert an image, remove its background, change colours and text, and download the result — no account, no server, and files never leave the device.
+
+- **Specification:** [`AGENTS.md`](./AGENTS.md) — the authoritative product spec, architecture and coding rules. Read it before making changes.
+- **Claude Code notes:** [`CLAUDE.md`](./CLAUDE.md) — imports `AGENTS.md` plus working agreements.
+- **This file:** requirements, how to run the project, and **where work was left off**. Keep the [Status](#status) and [Session log](#session-log) sections up to date at the end of every working session.
+
+---
+
+## Status
+
+> **Start here in a new session.** This section says what exists, what is next, and what is blocked.
+
+| Phase | Name | Status |
+| ----- | ---- | ------ |
+| 0 | Foundation | Done |
+| 1 | Upload and storage | Not started |
+| 2 | Conversion | Not started |
+| 3 | Background removal | Not started |
+| 4 | Basic editing (colours, text) | Not started |
+| 5 | Download and history | Not started |
+| 6 | Polish and release | Not started |
+
+Phase details and exit criteria: `AGENTS.md` §12. Status values: *Not started*, *In progress*, *Done*, *Blocked*.
+
+**Current state:** Phase 0 done. Next.js 16.4.6 static export with the Tailwind theme, the reference Zustand store (`src/store/preferences-store.ts`), central limits, the CSP and Playwright smoke tests against the served static build. Git repository on branch `develop` (no commits yet; `master` is created by the first reviewed phase). No remote.
+
+**Next step:** Phase 1 — upload and storage (`AGENTS.md` §12).
+
+**Decisions made:**
+
+- Git: local repository, `develop` for work, `master` for reviewed phases. No remote yet.
+- Unit tests: **none** — no Vitest, no unit test files (owner decision, 2026-12-15; recorded in `AGENTS.md` §11). Verification is typecheck, lint, Playwright E2E and the static build.
+- TypeScript stays on 5.9 (TypeScript 7 is available but Next.js support is unverified).
+
+**Open decisions:**
+
+1. WebAssembly VTracer: the official `@visioncortex/vtracer` 1.0.0 was published on 2026-11-30 and becomes eligible under the "at least two weeks old" rule on 2026-12-14. Verify it (licence, bundle size, browser support, works inside a Web Worker, can be stopped with `worker.terminate()`) or choose a vetted community build.
+2. Hosting for the static build (any static host works; it should send the headers in `serve.json`).
+
+---
+
+## Requirements
+
+### Product requirements (summary of `AGENTS.md` §4)
+
+- **Upload** PNG, JPEG, WebP or BMP (up to 25 MB, 10,000 × 10,000 px); open SVG files for editing.
+- **Convert** in three modes — Colour, Black & white, Photo — with basic settings (colours or threshold, detail, smoothness).
+- **Remove background** by flood-filling from the image edges with a tolerance slider and a preview.
+- **Change colours:** palette recolour (all shapes of one colour), single-shape fill, document background.
+- **Change text** in SVGs that contain text: content, colour, size, font.
+- **Undo / redo** for every edit.
+- **Download** SVG or PNG (1×, 2×, 4×).
+- **Recent conversions** stored in the browser (default 20), with reopen, delete, clear all and storage usage.
+
+### Technical constraints
+
+- **No backend:** no API routes, Route Handlers, Server Actions, database or server storage.
+- **No queue service:** no BullMQ, Redis or job server. Conversions run one at a time in a Web Worker.
+- **No authentication:** use-and-go.
+- **Browser storage only:** IndexedDB (records and image blobs), localStorage (preferences), sessionStorage (per-tab UI), always through `src/storage/`.
+- **No runtime network calls** except the app's own static files.
+- Next.js static export, TypeScript strict, Tailwind CSS only, Zustand for shared state (with required store comments), Zod for validating stored data.
+
+### Development requirements
+
+- Node.js 24 (same as the main VectorForge repo)
+- npm
+- A modern browser for development (Chromium, Firefox or Safari)
+- Playwright browsers for E2E tests: `npx playwright install`
+
+No Docker, database, Redis or environment secrets are needed.
+
+### Browser support
+
+Latest two versions of Chrome, Edge, Firefox and Safari, desktop and mobile. Required APIs: Web Workers, WebAssembly, IndexedDB, `OffscreenCanvas`, `createImageBitmap`, `navigator.storage`. When storage is unavailable (for example some private-browsing modes), the app must still convert and download.
+
+---
+
+## Getting started
+
+```bash
+npm install
+npx playwright install chromium   # once, for E2E tests
+npm run dev                       # development server on http://localhost:3000
+npm run build                     # static export into out/
+npm run serve                     # serve out/ on http://localhost:4173 with the reference headers
+```
+
+### Scripts
+
+| Command | Purpose |
+| ------- | ------- |
+| `npm run dev` | Development server |
+| `npm run build` | Static export to `out/` |
+| `npm run serve` | Serve `out/` with a plain static server and the headers in `serve.json` |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | TypeScript check |
+| `npm run test:e2e` | Builds, serves `out/` and runs the Playwright tests |
+
+### Security headers
+
+A static export cannot send headers itself. The CSP is embedded as a `<meta>` tag in production builds, and the static host should also send the headers listed in `serve.json` (adds `frame-ancestors`, `X-Frame-Options`, `nosniff` and others). The policy and the reasons for each exception are in `src/lib/config/security.ts`; keep that file and `serve.json` in sync.
+
+---
+
+## Phase 0 checklist
+
+- [x] Resolve open decisions 1 and 4 (git, unit tests).
+- [x] Scaffold Next.js (stable) with TypeScript, ESLint, Tailwind, App Router, `src/` directory.
+- [x] `next.config.ts`: `output: "export"`; no API routes or Server Actions anywhere.
+- [x] `src/app/globals.css` with the theme tokens from `AGENTS.md` §3.
+- [x] Folder structure from `AGENTS.md` §8 (empty folders get a short README or are created when first used).
+- [x] First Zustand store (`usePreferencesStore`, persisted to localStorage) as the reference for §9 conventions and comments.
+- [x] Central limits in `src/lib/config/limits.ts`.
+- [x] Playwright configured with smoke tests (Vitest dropped: no unit tests).
+- [x] Document the CSP and security headers for the static host (`AGENTS.md` §10).
+- [x] Verify: `npm run build` produces `out/`, which works from a plain static server with no Node runtime.
+- [x] Update [Status](#status) and the [Session log](#session-log).
+
+---
+
+## Project layout (target)
+
+```text
+src/app          pages (converter, history), layout, globals.css
+src/features     upload, convert, editor, history, download
+src/workers      Web Worker entry points
+src/lib          config, processing (decode, background removal, trace), svg (parse, sanitise)
+src/storage      IndexedDB wrapper, schemas, migrations, quota helpers
+src/store        global Zustand stores
+src/types        shared domain types
+tests/e2e        Playwright tests
+```
+
+---
+
+## Reusable code from VectorForge
+
+The full VectorForge app lives in the sibling folder `../vectorforge`. These parts can be copied and adapted (remove `server-only`, Node `Buffer` and Sharp usage):
+
+| Need | Source in `../vectorforge` |
+| ---- | -------------------------- |
+| Format detection by signature | `src/server/validation/file-signature.ts` |
+| BMP header reader and decoder | `src/server/conversion/preprocess/bmp-header.ts`, `bmp-decoder.ts` |
+| Background removal (border flood fill) | `src/server/conversion/preprocess/remove-background.ts` |
+| Downscale, denoise, colour quantisation, threshold | `src/server/conversion/preprocess/prepare-raster.ts` (uses Sharp; port to `OffscreenCanvas` and plain pixel loops) |
+| Option → VTracer mapping | `src/server/conversion/engines/raster/vtracer.config.ts` |
+| SVG allowlist sanitiser | `src/server/conversion/sanitize/svg-sanitizer.ts` |
+| SVG parse / serialise, command pattern | `src/features/editor/document/`, `src/features/editor/history/commands.ts` |
+| Limits and presets | `src/lib/config/limits.ts`, `src/lib/config/conversion-presets.ts` |
+| Theme tokens | `src/app/globals.css` |
+
+Copy only what the basic scope needs; the editor here is much smaller (no shape tools, point editing or layers).
+
+---
+
+## Working rules (quick reference)
+
+- Read `AGENTS.md` first; it overrides anything else.
+- Work phase by phase; don't start a phase before the previous one meets its exit criteria.
+- Stage changes; don't commit unless asked.
+- Never fake progress or features; keep scope to `AGENTS.md` §4.
+- At the end of each session: update [Status](#status), tick checklist items, and add a [Session log](#session-log) entry.
+
+---
+
+## Session log
+
+Newest first. One entry per working session: date, what was done, what is next, anything blocked.
+
+### 2026-12-15
+
+- Phase 0 done. Next.js 16.4.6 (`output: "export"`), React 19.3.1, Tailwind 4.3.5 with the theme tokens, Zustand 5.1.0, Zod 4.6.7, Lucide 1.85.0, Playwright 1.65.2, ESLint 10.16.0, TypeScript 5.9.3 — all pinned, each at least two weeks old.
+- Reference store `usePreferencesStore` (localStorage via `persist`, validated with Zod on rehydrate). Central limits in `src/lib/config/limits.ts`.
+- CSP in `src/lib/config/security.ts` (meta tag in production builds) and host headers in `serve.json`.
+- Decisions: git on `develop` (local only); no unit tests at all (`AGENTS.md` §11 updated).
+- Verified: typecheck and lint clean; `npm run build` writes `out/`; 3 Playwright tests pass on Chromium against `out/` served by `serve` (page loads under the CSP with no console errors, 404 page, no cross-origin requests).
+- Folders from `AGENTS.md` §8 are created when first used rather than as empty placeholders.
+- ESLint 10 is outside the declared peer range of some `eslint-config-next` plugins (npm warns); lint runs fine, same as the main VectorForge repo.
+- **Next:** Phase 1 — upload and storage.
+
+### 2026-12-13
+
+- Created the project folder with `AGENTS.md` (specification and phases), `CLAUDE.md` and this README.
+- Scope agreed: basic converter only — convert, remove background, change colours, change text, download, recent conversions. No backend, no queue service, no authentication; browser storage only.
+- **Next:** resolve the open decisions, then start Phase 0.

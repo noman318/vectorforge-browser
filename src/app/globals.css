@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@theme {
+  --color-vf-bg: #f5f6f7;
+  --color-vf-surface: #ffffff;
+  --color-vf-surface-muted: #f0f2f4;
+  --color-vf-surface-inset: #e9edf0;
+  --color-vf-text: #171a1d;
+  --color-vf-text-secondary: #5f6872;
+  --color-vf-text-tertiary: #87909a;
+  --color-vf-border: #dfe3e7;
+  --color-vf-border-strong: #c9d0d7;
+  --color-vf-accent: #236b5b;
+  --color-vf-accent-hover: #1b594b;
+  --color-vf-accent-soft: #e7f1ed;
+  --color-vf-on-accent: #ffffff;
+  --color-vf-danger: #b42318;
+  --color-vf-warning: #946200;
+  --color-vf-success: #237a4b;
+  --color-vf-info: #2563a6;
+  --radius-vf-sm: 6px;
+  --radius-vf-md: 10px;
+  --radius-vf-lg: 14px;
+  --shadow-vf-panel: 0 1px 2px rgb(16 24 40 / 5%);
+  --shadow-vf-popover: 0 8px 28px rgb(16 24 40 / 12%);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    background-color: var(--color-vf-bg);
+    color: var(--color-vf-text);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
