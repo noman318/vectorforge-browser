@@ -11,6 +11,7 @@ import { EditPanel } from "@/features/editor/components/edit-panel";
 import { useEditPersistence } from "@/features/editor/use-edit-persistence";
 import { useEditorDocument } from "@/features/editor/use-editor-document";
 import { useEditorShortcuts } from "@/features/editor/use-editor-shortcuts";
+import { TOUR_TARGET_CLASSES } from "@/features/tour/steps";
 import { SourcePreview } from "@/features/upload/components/source-preview";
 import { isJobRunning, useConverterStore } from "@/store/converter-store";
 
@@ -39,7 +40,8 @@ export function ConverterWorkspace() {
       {svgSource ? null : (
         <section
           aria-label="Conversion settings"
-          className="flex flex-col gap-5 rounded-vf-lg border border-vf-border bg-vf-surface p-4 shadow-vf-panel"
+          data-tour="settings"
+          className={`flex flex-col gap-5 rounded-vf-lg border border-vf-border bg-vf-surface p-4 shadow-vf-panel ${TOUR_TARGET_CLASSES}`}
         >
           <ConversionOptions />
           <ConversionControls />

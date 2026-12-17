@@ -42,6 +42,18 @@ test("an opened SVG file with text has no accessibility violations", async ({ pa
   expect(await violations(page)).toEqual([]);
 });
 
+test.describe("guided tour", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test("the open tour has no accessibility violations", async ({ page }) => {
+    await expect(page.getByRole("dialog", { name: "Tour: Upload" })).toBeVisible();
+    expect(await violations(page)).toEqual([]);
+    await page.getByRole("button", { name: "Next" }).click();
+    await expect(page.getByRole("dialog", { name: "Tour: Settings and Convert" })).toBeVisible();
+    expect(await violations(page)).toEqual([]);
+  });
+});
+
 test("the recent conversions page has no accessibility violations", async ({ page }) => {
   await uploadAndSave(page, { name: "label.svg", mimeType: "image/svg+xml", buffer: Buffer.from(TEXT_SVG) });
   await page.getByRole("link", { name: "Recent" }).click();

@@ -9,6 +9,7 @@ import { ColorField } from "@/features/editor/components/color-field";
 import { PalettePanel } from "@/features/editor/components/palette-panel";
 import { TextPanel } from "@/features/editor/components/text-panel";
 import { findResolved } from "@/features/editor/document/tree";
+import { TOUR_TARGET_CLASSES } from "@/features/tour/steps";
 import { canRedo, canUndo, useEditorStore, type EditsSaveStatus } from "@/store/editor-store";
 
 const SAVE_LABELS: Record<EditsSaveStatus, { text: string; tone: string }> = {
@@ -196,7 +197,8 @@ export function EditPanel({ traced, disabled }: EditPanelProps) {
   return (
     <section
       aria-label="Edit SVG"
-      className="flex flex-col gap-5 rounded-vf-lg border border-vf-border bg-vf-surface p-4 shadow-vf-panel"
+      data-tour="edit"
+      className={`flex flex-col gap-5 rounded-vf-lg border border-vf-border bg-vf-surface p-4 shadow-vf-panel ${TOUR_TARGET_CLASSES}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">

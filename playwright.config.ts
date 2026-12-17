@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const PORT = 4173;
+import { BASE_URL, TOUR_SEEN } from "./tests/e2e/fixtures/preferences";
 
 /**
  * E2E tests run against the static export (`out/`) served by a plain static
@@ -14,8 +14,10 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   reporter: "list",
   use: {
-    baseURL: `http://localhost:${PORT}`,
+    baseURL: BASE_URL,
     trace: "on-first-retry",
+    // The first-visit tour is a modal dialog; tests start with it seen.
+    storageState: TOUR_SEEN,
   },
   // All three engines must pass (AGENTS.md §12). Playwright's WebKit build for
   // Windows has no OffscreenCanvas in workers, so run WebKit on Linux or macOS
@@ -27,7 +29,7 @@ export default defineConfig({
   ],
   webServer: {
     command: "npm run build && npm run serve",
-    url: `http://localhost:${PORT}`,
+    url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
   },

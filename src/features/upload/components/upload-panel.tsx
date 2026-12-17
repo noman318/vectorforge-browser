@@ -5,6 +5,7 @@ import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { useShallow } from "zustand/react/shallow";
 
 import { uploadFile } from "@/features/upload/upload-file";
+import { TOUR_TARGET_CLASSES } from "@/features/tour/steps";
 import { UPLOAD_LIMITS } from "@/lib/config/limits";
 import { formatDimensions } from "@/lib/format";
 import { isJobRunning, useConverterStore } from "@/store/converter-store";
@@ -90,10 +91,11 @@ export function UploadPanel() {
     <section
       aria-label="Upload"
       aria-busy={importing}
+      data-tour="upload"
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
-      className="flex flex-col gap-4"
+      className={`flex flex-col gap-4 rounded-vf-lg ${TOUR_TARGET_CLASSES}`}
     >
       <input
         ref={inputRef}

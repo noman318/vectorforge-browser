@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { putRawRecord, readStorage, upload, uploadAndSave, waitForStorageCheck } from "./fixtures/app";
 import { pngFile } from "./fixtures/images";
+import { PREFERENCES_KEY, storedPreferences } from "./fixtures/preferences";
 
 test("records and blobs survive a reload", async ({ page }) => {
   await page.goto("/");
@@ -20,15 +21,10 @@ test("records and blobs survive a reload", async ({ page }) => {
 });
 
 test("the recent-items limit deletes the oldest records with their blobs", async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      "vectorforge-browser:preferences",
-      JSON.stringify({
-        state: { defaultMode: "color", pngScale: 1, recentItemsLimit: 2 },
-        version: 1,
-      }),
-    );
-  });
+  await page.addInitScript(
+    ({ key, value }) => localStorage.setItem(key, value),
+    { key: PREFERENCES_KEY, value: storedPreferences({ recentItemsLimit: 2 }) },
+  );
   await page.goto("/");
   await waitForStorageCheck(page);
 

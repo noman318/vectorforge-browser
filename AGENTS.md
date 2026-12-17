@@ -217,6 +217,8 @@ Status is honest: *Preparing → Tracing → Optimizing → Done*, with an indet
   - Each step points at the real section (scrolled into view, highlighted with an outline) and says in one or two sentences what it does. Steps whose section is not on screen yet (e.g. Edit before a conversion) describe it instead of pointing at it.
   - Fully keyboard operable (Next, Back, Skip; focus returns to where it was), respects `prefers-reduced-motion`, fits a 390 px phone screen, meets the same axe checks as the rest of the app.
   - Never blocks the app: no uploads or edits happen inside the tour, and it never shows again once skipped or finished.
+  - Does not start by itself when localStorage is unavailable (the "seen" choice could not be kept, so it would return on every visit); the **Tour** button still opens it.
+  - Implementation: `src/features/tour/` (steps, `useTourStore`, `TourDialog`). Sections are marked with `data-tour="…"` and `TOUR_TARGET_CLASSES`. E2E tests start with the tour seen (`storageState` in `playwright.config.ts`); tests that need the first visit use an empty state.
 
 ---
 
@@ -331,7 +333,8 @@ vectorforge-browser/
 │   │   ├── convert/          # options, status, worker client
 │   │   ├── editor/           # canvas, palette, text panel, commands
 │   │   ├── history/
-│   │   └── download/
+│   │   ├── download/
+│   │   └── tour/             # guided tour (§4.8)
 │   ├── workers/
 │   │   ├── convert.worker.ts # entry point only; logic lives in src/lib/processing
 │   │   └── import.worker.ts  # upload validation and re-encoding (entry point only)

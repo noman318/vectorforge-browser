@@ -14,6 +14,7 @@ import {
   svgFileName,
 } from "@/features/download/download";
 import { serializeSvg } from "@/features/editor/document/serialize-svg";
+import { TOUR_TARGET_CLASSES } from "@/features/tour/steps";
 import { EXPORT_LIMITS } from "@/lib/config/limits";
 import { formatDimensions } from "@/lib/format";
 import { useEditorStore } from "@/store/editor-store";
@@ -65,7 +66,8 @@ export function DownloadPanel({ name, disabled }: DownloadPanelProps) {
   return (
     <section
       aria-label="Download"
-      className="flex flex-col gap-4 rounded-vf-lg border border-vf-border bg-vf-surface p-4 shadow-vf-panel"
+      data-tour="download"
+      className={`flex flex-col gap-4 rounded-vf-lg border border-vf-border bg-vf-surface p-4 shadow-vf-panel ${TOUR_TARGET_CLASSES}`}
     >
       <h2 className="text-base font-medium">Download</h2>
       <div className="flex flex-wrap items-end gap-x-6 gap-y-4">

@@ -22,13 +22,15 @@ A basic image-to-SVG converter that runs entirely in the browser. Convert an ima
 | 4 | Basic editing (colours, text) | Done |
 | 5 | Download and history | Done |
 | 6 | Polish and release | In progress |
-| 7 | Guided tour | Not started (planned) |
+| 7 | Guided tour | In progress (WebKit run pending) |
 
 Phase details and exit criteria: `AGENTS.md` §12. Status values: *Not started*, *In progress*, *Done*, *Blocked*.
 
 **Current state:** Phases 0–5 done; Phase 6 done except deployment. Accessibility pass (axe-core on every screen, contrast fixed), inline hints for every setting, keyboard shortcuts list, browser matrix: Chromium 45/45 and Firefox 45/45 on Windows, WebKit 45/46 (1 skipped by design: the pre-Phase-6 Blob-format test, which WebKit's private contexts cannot set up) in Playwright's Linux image (`npm run test:e2e:linux -- --project=webkit`). CI workflow for all three engines in `.github/workflows/ci.yml` (runs once pushed). Git on `develop`; Phases 0–5 committed, Phase 6 staged. Remote `origin` on GitHub.
 
-**Next step:** Deploy the static build (`out/`) to the chosen host with the headers in `serve.json` — the last Phase 6 exit criterion. Waiting on the hosting decision (open decision 1).
+**Phase 7:** guided tour built (`src/features/tour/`). Chromium 56/56 and Firefox 56/56 on Windows; WebKit not yet run for Phase 7 (Docker was not running).
+
+**Next step:** Run the WebKit suite (`npm run test:e2e:linux -- --project=webkit`, needs Docker) to close Phase 7. Deploy the static build (`out/`) to the chosen host with the headers in `serve.json` — the last Phase 6 exit criterion. Waiting on the hosting decision (open decision 1).
 
 **Decisions made:**
 
@@ -72,6 +74,8 @@ Phase details and exit criteria: `AGENTS.md` §12. Status values: *Not started*,
 3. **Edit** the SVG: pick a colour in the palette and choose a new one to change every shape in that colour; click a shape to change only its fill; set a background colour; for SVG files with text, change the wording, colour, size and font. Undo and redo with the buttons or Ctrl/⌘+Z and Ctrl/⌘+Shift+Z; Esc deselects.
 4. **Download** the SVG, or a PNG at 1×, 2× or 4×.
 5. **Recent** lists what you worked on (kept only in this browser): open an item again with its edits, download its SVG, delete it, or clear everything.
+
+A short **tour** shows these steps on your first visit. Skip it or press Esc to close it; it does not come back. Replay it any time with **Tour** in the header.
 
 Nothing is uploaded anywhere: all processing happens in your browser.
 
@@ -258,7 +262,7 @@ No server code, environment variables or secrets are involved.
 
 ## Phase 7 plan — guided tour
 
-Approved by the project owner on 2026-12-16 (`AGENTS.md` §4.8, §12). Not started.
+Approved by the project owner on 2026-12-16 (`AGENTS.md` §4.8, §12). Built on 2026-12-17; WebKit run pending.
 
 **Why no library:** driver.js or Shepherd would work under the CSP, but four steps do not justify a dependency, and the native `<dialog>` already gives focus handling, Esc and screen-reader semantics.
 
@@ -271,12 +275,12 @@ Approved by the project owner on 2026-12-16 (`AGENTS.md` §4.8, §12). Not start
 
 **Work items**
 
-- [ ] `preferences-store`: `tourSeen` (boolean, persisted, validated with Zod; old stored preferences default to `false`).
-- [ ] `src/features/tour/`: step definitions, `TourDialog` (native `<dialog>`, `showModal()`, labelled by the step title, step counter "2 of 4"), target highlight (outline + `scrollIntoView`, no motion when reduced motion is preferred), focus restore on close.
-- [ ] Start on first visit after hydration (never during an upload or conversion); **Tour** link in the header to replay.
-- [ ] Mobile: dialog docks to the bottom on narrow screens, never covers the highlighted target entirely.
-- [ ] E2E (Chromium, Firefox, WebKit): first visit shows step 1; Next/Back/Skip by keyboard; Esc closes and it does not return after reload; replay from the header; axe passes with the dialog open; 390 px layout.
-- [ ] Docs: README usage section, session log.
+- [x] `preferences-store`: `tourSeen` (boolean, persisted, validated with Zod; old stored preferences default to `false`).
+- [x] `src/features/tour/`: step definitions, `TourDialog` (native `<dialog>`, `showModal()`, labelled by the step title, step counter "2 of 4"), target highlight (outline + `scrollIntoView`, no motion when reduced motion is preferred), focus restore on close.
+- [x] Start on first visit after hydration (never during an upload or conversion); **Tour** button in the header to replay (on the Recent page it opens the converter). Not started by itself when localStorage is blocked: "seen" could not be kept, so it would return on every visit.
+- [x] Mobile: dialog docks to the bottom, or to the top when the highlighted section sits in the lower half after scrolling, so it never covers the section entirely.
+- [ ] E2E (Chromium ✓, Firefox ✓, WebKit pending): first visit shows step 1; Next/Back/Skip by keyboard; Esc closes and it does not return after reload; replay from the header; axe passes with the dialog open; 390 px layout.
+- [x] Docs: README usage section, session log. (The guide PDF was not regenerated; its config now starts with the tour seen.)
 
 **Exit criteria:** see `AGENTS.md` §12, Phase 7.
 
@@ -286,7 +290,7 @@ Approved by the project owner on 2026-12-16 (`AGENTS.md` §4.8, §12). Not start
 
 ```text
 src/app          pages (converter, history), layout, globals.css
-src/features     upload, convert, editor, history, download
+src/features     upload, convert, editor, history, download, tour
 src/workers      Web Worker entry points
 src/lib          config, processing (decode, background removal, trace), svg (parse, sanitise)
 src/storage      IndexedDB wrapper, schemas, migrations, quota helpers
@@ -330,6 +334,14 @@ Copy only what the basic scope needs; the editor here is much smaller (no shape 
 ## Session log
 
 Newest first. One entry per working session: date, what was done, what is next, anything blocked.
+
+### 2026-12-17 (Phase 7)
+
+- Guided tour: `src/features/tour/` (steps, `useTourStore`, `TourDialog` on native `<dialog>`), `tourSeen` preference (Zod default `false` for older stored preferences), **Tour** button in the header, `data-tour` targets on the upload, settings, edit and download sections and the Recent link. No new dependencies.
+- Which section a step points at is derived from the stores (no DOM reads during render); the effect only outlines, scrolls and docks the dialog. The editor's Ctrl/⌘+Z shortcuts ignore keys inside a dialog.
+- Found while testing: Zustand `persist` does not attach `.persist` when localStorage is blocked, so the tour checks storage first.
+- E2E: all tests start with the tour seen (`storageState` in `playwright.config.ts`, `tests/e2e/fixtures/preferences.ts`); `tests/e2e/tour.spec.ts` covers first visit, keyboard, Esc, Done, replay (also from Recent), old preferences, blocked storage and the 390 px layout; axe runs with the dialog open. Chromium 56/56, Firefox 56/56.
+- **Next:** WebKit run in Docker, then close Phase 7.
 
 ### 2026-12-16 (Phase 6)
 

@@ -20,6 +20,8 @@ export function useEditorShortcuts(): void {
     const onKeyDown = (event: KeyboardEvent) => {
       const editor = useEditorStore.getState();
       if (!editor.document || event.defaultPrevented) return;
+      // A modal dialog (the guided tour) has the keyboard; the editor is inert.
+      if (event.target instanceof Element && event.target.closest("dialog")) return;
 
       if (event.key === "Escape") {
         if (editor.selectedId !== null) editor.select(null);

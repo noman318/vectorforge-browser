@@ -11,7 +11,8 @@
  * `ImageBitmap`, `Worker` or object URLs.
  *
  * Used by: conversion options (default mode), download panel (PNG scale),
- * history (recent-items limit). Read it with selectors, never as a whole.
+ * history (recent-items limit), guided tour (whether it was seen). Read it
+ * with selectors, never as a whole.
  */
 import { z } from "@/lib/validation";
 import { create } from "zustand";
@@ -32,6 +33,11 @@ export interface PreferencesState {
    * Integer in `HISTORY_LIMITS.minRecentItems`..`maxRecentItems`.
    */
   recentItemsLimit: number;
+  /**
+   * Whether the guided tour was finished or skipped (AGENTS.md §4.8). Once
+   * true, the tour never starts by itself again; the header can replay it.
+   */
+  tourSeen: boolean;
 }
 
 export interface PreferencesActions {
@@ -45,6 +51,8 @@ export interface PreferencesActions {
    * the next time it saves.
    */
   setRecentItemsLimit: (limit: number) => void;
+  /** Marks the guided tour as seen. No side effects beyond persistence. */
+  setTourSeen: () => void;
   /** Restores every preference to its default. */
   reset: () => void;
 }
@@ -55,6 +63,7 @@ const DEFAULT_PREFERENCES: PreferencesState = {
   defaultMode: "color",
   pngScale: 1,
   recentItemsLimit: HISTORY_LIMITS.defaultRecentItems,
+  tourSeen: false,
 };
 
 /** Shape of persisted data. localStorage may hold old or edited values. */
@@ -66,6 +75,8 @@ const persistedPreferencesSchema = z.object({
     .int()
     .min(HISTORY_LIMITS.minRecentItems)
     .max(HISTORY_LIMITS.maxRecentItems),
+  // Added in Phase 7; preferences stored before it have no such field.
+  tourSeen: z.boolean().default(false),
 });
 
 function clampRecentItems(limit: number): number {
@@ -86,6 +97,7 @@ export const usePreferencesStore = create<PreferencesStore>()(
         setPngScale: (scale) => set({ pngScale: scale }, false, "preferences/setPngScale"),
         setRecentItemsLimit: (limit) =>
           set({ recentItemsLimit: clampRecentItems(limit) }, false, "preferences/setRecentItemsLimit"),
+        setTourSeen: () => set({ tourSeen: true }, false, "preferences/setTourSeen"),
         reset: () => set(DEFAULT_PREFERENCES, false, "preferences/reset"),
       }),
       {
@@ -95,10 +107,11 @@ export const usePreferencesStore = create<PreferencesStore>()(
         // browsing), so the store still works in memory.
         storage: createJSONStorage(() => localStorage),
         // Persist data only, never actions.
-        partialize: ({ defaultMode, pngScale, recentItemsLimit }) => ({
+        partialize: ({ defaultMode, pngScale, recentItemsLimit, tourSeen }) => ({
           defaultMode,
           pngScale,
           recentItemsLimit,
+          tourSeen,
         }),
         // Validate instead of trusting localStorage: invalid or corrupted data
         // falls back to the defaults rather than breaking the app.

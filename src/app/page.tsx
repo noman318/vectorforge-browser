@@ -1,6 +1,7 @@
 import { AppHeader } from "@/app/app-header";
 import { ConverterWorkspace } from "@/features/convert/components/converter-workspace";
 import { StorageStatus } from "@/features/history/components/storage-status";
+import { TourDialog } from "@/features/tour/components/tour-dialog";
 import { UploadPanel } from "@/features/upload/components/upload-panel";
 
 export default function ConverterPage() {
@@ -19,6 +20,7 @@ export default function ConverterPage() {
           <StorageStatus />
         </footer>
       </main>
+      <TourDialog />
     </div>
   );
 }
